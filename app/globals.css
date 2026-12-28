@@ -1,0 +1,16 @@
+@import "tailwindcss";
+
+@theme {
+  --color-mobyauh-primary: #0F4C5C;
+  --color-mobyauh-primary-dark: #0B3A46;
+  --color-mobyauh-accent: #10B981;
+  --color-mobyauh-coral: #F97316;
+  --color-mobyauh-dark: #111827;
+  --color-mobyauh-bg: #F3F6F8;
+}
+
+body {
+  background-color: #F3F6F8;
+  color: #111827;
+  font-family: "Segoe UI", Arial, sans-serif;
+}

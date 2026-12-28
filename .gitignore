@@ -1,0 +1,13 @@
+# Dependencias e build
+node_modules
+.next
+out
+
+# Variaveis de ambiente (NUNCA enviar para o Git)
+.env.local
+.env*.local
+
+# Logs e backups
+*.log
+*.bak
+.DS_Store
