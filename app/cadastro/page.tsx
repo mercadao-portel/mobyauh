@@ -1,9 +1,16 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
-import { User, Car, ArrowLeft, CheckCircle2, AlertCircle } from "lucide-react";
-import { createClient } from "@/lib/supabase";
+import { User, Car, Bike, ArrowLeft, CheckCircle2, AlertCircle } from "lucide-react";
+import { createClient } from "@/src/lib/supabase";
+
+type Plano = {
+  tipo_veiculo: "MOTO" | "CARRO";
+  valor_padrao: number;
+  valor_promocional: number | null;
+  promo_ativa: boolean;
+};
 
 export default function CadastroPage() {
   const [role, setRole] = useState<"passageiro" | "motorista">("passageiro");
@@ -16,10 +23,43 @@ export default function CadastroPage() {
   const [cnhNumero, setCnhNumero] = useState("");
   const [cnhCategoria, setCnhCategoria] = useState("");
   const [cnhValidade, setCnhValidade] = useState("");
+  const [tipoVeiculo, setTipoVeiculo] = useState<"MOTO" | "CARRO">("MOTO");
+
+  const [planos, setPlanos] = useState<Record<"MOTO" | "CARRO", Plano>>({
+    MOTO: { tipo_veiculo: "MOTO", valor_padrao: 79.9, valor_promocional: 49.9, promo_ativa: true },
+    CARRO: { tipo_veiculo: "CARRO", valor_padrao: 124.9, valor_promocional: 79.9, promo_ativa: true },
+  });
 
   const [loading, setLoading] = useState(false);
   const [erro, setErro] = useState("");
   const [sucesso, setSucesso] = useState("");
+
+  useEffect(() => {
+    async function carregarPlanos() {
+      const supabase = createClient();
+      const { data } = await supabase
+        .from("subscription_plans")
+        .select("tipo_veiculo, valor_padrao, valor_promocional, promo_ativa");
+
+      if (data && data.length > 0) {
+        const mapa = { ...planos };
+        for (const row of data as Plano[]) {
+          mapa[row.tipo_veiculo] = row;
+        }
+        setPlanos(mapa);
+      }
+    }
+    carregarPlanos();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  function precoVigente(tipo: "MOTO" | "CARRO") {
+    const p = planos[tipo];
+    if (p.promo_ativa && p.valor_promocional && p.valor_promocional > 0) {
+      return Number(p.valor_promocional);
+    }
+    return Number(p.valor_padrao);
+  }
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -34,9 +74,11 @@ export default function CadastroPage() {
         email,
         password: senha,
         options: {
+          emailRedirectTo: `${window.location.origin}/painel`,
           data: {
             role,
             nome_completo: nomeCompleto,
+            tipo_veiculo: role === "motorista" ? tipoVeiculo : null,
           },
         },
       });
@@ -79,11 +121,27 @@ export default function CadastroPage() {
             setLoading(false);
             return;
           }
+
+          const valorMensal = precoVigente(tipoVeiculo);
+          const { error: subError } = await supabase.from("subscriptions").insert({
+            driver_id: authData.user.id,
+            tipo_veiculo: tipoVeiculo,
+            valor_mensal: valorMensal,
+            status: "pendente",
+          });
+
+          if (subError) {
+            setErro("Motorista salvo, mas erro ao registrar assinatura: " + subError.message);
+            setLoading(false);
+            return;
+          }
         }
       }
 
       setSucesso(
-        "Cadastro realizado! Verifique sua caixa de entrada (e spam) para confirmar seu e-mail antes de entrar."
+        role === "motorista"
+          ? `Cadastro de motorista (${tipoVeiculo} · R$ ${precoVigente(tipoVeiculo).toFixed(2)}/mês) enviado! Confirme seu e-mail e aguarde aprovação ON/OFF.`
+          : "Cadastro realizado! Verifique sua caixa de entrada (e spam) para confirmar seu e-mail antes de entrar."
       );
     } catch (err: unknown) {
       setErro(err instanceof Error ? err.message : "Erro inesperado ao cadastrar.");
@@ -95,7 +153,6 @@ export default function CadastroPage() {
   return (
     <div className="min-h-screen bg-[#F3F6F8] py-6 px-4 flex justify-center">
       <main className="w-full max-w-md bg-white rounded-3xl shadow-md border border-gray-100 overflow-hidden">
-        {/* Cabecalho */}
         <header className="bg-gradient-to-br from-[#0F4C5C] to-[#16697A] p-5 text-white">
           <Link
             href="/"
@@ -110,7 +167,6 @@ export default function CadastroPage() {
         </header>
 
         <form onSubmit={handleSubmit} className="p-5 space-y-4">
-          {/* Escolha de Perfil */}
           <div className="grid grid-cols-2 gap-3">
             <button
               type="button"
@@ -229,8 +285,42 @@ export default function CadastroPage() {
             {role === "motorista" && (
               <div className="pt-2 border-t border-gray-100 space-y-3">
                 <p className="text-xs font-extrabold text-[#F97316]">
-                  Dados da Habilitação (Motorista)
+                  Veículo e Habilitação (Motorista)
                 </p>
+
+                <div className="grid grid-cols-2 gap-3">
+                  <button
+                    type="button"
+                    onClick={() => setTipoVeiculo("MOTO")}
+                    className={`flex flex-col items-center justify-center p-3 rounded-xl border text-xs transition ${
+                      tipoVeiculo === "MOTO"
+                        ? "bg-[#10B981]/15 border-[#10B981] text-[#0F4C5C] font-extrabold"
+                        : "bg-[#F3F6F8] border-gray-200 text-gray-600 font-semibold"
+                    }`}
+                  >
+                    <Bike className="w-5 h-5 mb-1" />
+                    <span>MOTO</span>
+                    <span className="text-[11px] opacity-85">
+                      R$ {precoVigente("MOTO").toFixed(2)}/mês
+                    </span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setTipoVeiculo("CARRO")}
+                    className={`flex flex-col items-center justify-center p-3 rounded-xl border text-xs transition ${
+                      tipoVeiculo === "CARRO"
+                        ? "bg-[#10B981]/15 border-[#10B981] text-[#0F4C5C] font-extrabold"
+                        : "bg-[#F3F6F8] border-gray-200 text-gray-600 font-semibold"
+                    }`}
+                  >
+                    <Car className="w-5 h-5 mb-1" />
+                    <span>CARRO</span>
+                    <span className="text-[11px] opacity-85">
+                      R$ {precoVigente("CARRO").toFixed(2)}/mês
+                    </span>
+                  </button>
+                </div>
+
                 <div>
                   <label className="block text-xs font-bold text-[#0F4C5C] mb-1">Número da CNH</label>
                   <input
@@ -274,7 +364,11 @@ export default function CadastroPage() {
             disabled={loading}
             className="w-full bg-[#0F4C5C] text-white font-bold py-3 rounded-xl hover:bg-[#0B3A46] transition text-sm shadow-sm disabled:opacity-60"
           >
-            {loading ? "Cadastrando..." : `CRIAR CONTA DE ${role.toUpperCase()}`}
+            {loading
+              ? "Cadastrando..."
+              : role === "motorista"
+              ? `CRIAR CONTA DE MOTORISTA (${tipoVeiculo})`
+              : "CRIAR CONTA DE PASSAGEIRO"}
           </button>
 
           <p className="text-center text-xs text-gray-600 pt-1">
