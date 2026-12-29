@@ -24,6 +24,12 @@ export default function CadastroPage() {
   const [cnhCategoria, setCnhCategoria] = useState("");
   const [cnhValidade, setCnhValidade] = useState("");
   const [tipoVeiculo, setTipoVeiculo] = useState<"MOTO" | "CARRO">("MOTO");
+  const [cidade, setCidade] = useState("Portel");
+  const [municipiosAtivos, setMunicipiosAtivos] = useState<string[]>(["Portel"]);
+  const [veiculoMarca, setVeiculoMarca] = useState("");
+  const [veiculoModelo, setVeiculoModelo] = useState("");
+  const [veiculoPlaca, setVeiculoPlaca] = useState("");
+  const [linkPagamento, setLinkPagamento] = useState<string | null>(null);
 
   const [planos, setPlanos] = useState<Record<"MOTO" | "CARRO", Plano>>({
     MOTO: { tipo_veiculo: "MOTO", valor_padrao: 79.9, valor_promocional: 49.9, promo_ativa: true },
@@ -35,6 +41,21 @@ export default function CadastroPage() {
   const [sucesso, setSucesso] = useState("");
 
   useEffect(() => {
+    async function carregarMunicipios() {
+      const supabase = createClient();
+      const { data } = await supabase
+        .from("municipios")
+        .select("nome")
+        .eq("ativo", true)
+        .order("nome", { ascending: true });
+      if (data && data.length > 0) {
+        const nomes = data.map((item: { nome: string }) => item.nome);
+        setMunicipiosAtivos(nomes);
+        setCidade(nomes[0]);
+      }
+    }
+    carregarMunicipios();
+
     async function carregarPlanos() {
       const supabase = createClient();
       const { data } = await supabase
@@ -64,7 +85,7 @@ export default function CadastroPage() {
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setErro("");
-    setSucesso("");
+    if (role === "motorista") { setLinkPagamento(tipoVeiculo === "MOTO" ? "https://pag.ae/82usd-Gm9" : "https://pag.ae/82useRihM"); } setSucesso("");
     setLoading(true);
 
     try {
@@ -77,6 +98,11 @@ export default function CadastroPage() {
           emailRedirectTo: `${window.location.origin}/painel`,
           data: {
             role,
+          cidade,
+          status_assinatura: role === "motorista" ? "pausada" : null,
+          veiculo_marca: role === "motorista" ? veiculoMarca.trim() : null,
+          veiculo_modelo: role === "motorista" ? veiculoModelo.trim() : null,
+          veiculo_placa: role === "motorista" ? veiculoPlaca.trim().toUpperCase() : null,
             nome_completo: nomeCompleto,
             tipo_veiculo: role === "motorista" ? tipoVeiculo : null,
           },
@@ -93,6 +119,11 @@ export default function CadastroPage() {
         const { error: profileError } = await supabase.from("profiles").insert({
           id: authData.user.id,
           role,
+          cidade,
+          status_assinatura: role === "motorista" ? "pausada" : null,
+          veiculo_marca: role === "motorista" ? veiculoMarca.trim() : null,
+          veiculo_modelo: role === "motorista" ? veiculoModelo.trim() : null,
+          veiculo_placa: role === "motorista" ? veiculoPlaca.trim().toUpperCase() : null,
           nome_completo: nomeCompleto,
           cpf,
           data_nascimento: dataNascimento || null,
@@ -138,7 +169,7 @@ export default function CadastroPage() {
         }
       }
 
-      setSucesso(
+      if (role === "motorista") { setLinkPagamento(tipoVeiculo === "MOTO" ? "https://pag.ae/82usd-Gm9" : "https://pag.ae/82useRihM"); } setSucesso(
         role === "motorista"
           ? `Cadastro de motorista (${tipoVeiculo} · R$ ${precoVigente(tipoVeiculo).toFixed(2)}/mês) enviado! Confirme seu e-mail e aguarde aprovação ON/OFF.`
           : "Cadastro realizado! Verifique sua caixa de entrada (e spam) para confirmar seu e-mail antes de entrar."
@@ -355,6 +386,58 @@ export default function CadastroPage() {
                     />
                   </div>
                 </div>
+
+                <div>
+                  <label className="block text-xs font-bold text-[#0F4C5C] mb-1">Município em execução</label>
+                  <select
+                    value={cidade}
+                    onChange={(e) => setCidade(e.target.value)}
+                    className="w-full bg-[#F3F6F8] border border-gray-200 rounded-xl px-3 py-2.5 text-sm outline-none focus:border-[#10B981]"
+                  >
+                    {municipiosAtivos.map((mun) => (
+                      <option key={mun} value={mun}>
+                        {mun}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-xs font-bold text-[#0F4C5C] mb-1">Marca</label>
+                    <input
+                      type="text"
+                      required
+                      placeholder="Ex: Honda, Fiat"
+                      value={veiculoMarca}
+                      onChange={(e) => setVeiculoMarca(e.target.value)}
+                      className="w-full bg-[#F3F6F8] border border-gray-200 rounded-xl px-3 py-2.5 text-sm outline-none focus:border-[#10B981]"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-bold text-[#0F4C5C] mb-1">Modelo</label>
+                    <input
+                      type="text"
+                      required
+                      placeholder="Ex: Fan 160, Argo"
+                      value={veiculoModelo}
+                      onChange={(e) => setVeiculoModelo(e.target.value)}
+                      className="w-full bg-[#F3F6F8] border border-gray-200 rounded-xl px-3 py-2.5 text-sm outline-none focus:border-[#10B981]"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold text-[#0F4C5C] mb-1">Placa</label>
+                  <input
+                    type="text"
+                    required
+                    placeholder="Ex: ABC1D23"
+                    value={veiculoPlaca}
+                    onChange={(e) => setVeiculoPlaca(e.target.value.toUpperCase())}
+                    className="w-full bg-[#F3F6F8] border border-gray-200 rounded-xl px-3 py-2.5 text-sm uppercase outline-none focus:border-[#10B981]"
+                  />
+                </div>
               </div>
             )}
           </div>
@@ -370,6 +453,31 @@ export default function CadastroPage() {
               ? `CRIAR CONTA DE MOTORISTA (${tipoVeiculo})`
               : "CRIAR CONTA DE PASSAGEIRO"}
           </button>
+
+          {linkPagamento && (
+            <div className="bg-emerald-50 border border-emerald-200 rounded-2xl p-4 space-y-2.5 text-center">
+              <p className="text-xs font-extrabold text-[#0F4C5C]">
+                Cadastro realizado! Sua conta aguarda ativação.
+              </p>
+              <p className="text-[11px] text-slate-600">
+                Clique abaixo para pagar a mensalidade ({tipoVeiculo}) via PagBank:
+              </p>
+              <a
+                href={linkPagamento}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="block w-full bg-[#F97316] hover:bg-[#EA580C] text-white font-bold text-xs py-3 rounded-xl transition"
+              >
+                PAGAR MENSALIDADE ({tipoVeiculo}) NO PAGBANK
+              </a>
+              <Link
+                href="/painel"
+                className="block w-full bg-[#0F4C5C] hover:bg-[#16697A] text-white font-bold text-xs py-2.5 rounded-xl transition"
+              >
+                Ir para o painel
+              </Link>
+            </div>
+          )}
 
           <p className="text-center text-xs text-gray-600 pt-1">
             Já tem conta?{" "}
