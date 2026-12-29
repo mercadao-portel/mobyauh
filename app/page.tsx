@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useCallback } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -28,6 +28,14 @@ interface RideCriada {
   status: string;
 }
 
+interface PropostaRow {
+  id: string;
+  ride_id: string;
+  driver_id: string;
+  valor: number;
+  status: string;
+}
+
 export default function HomePage() {
   const router = useRouter();
   const [embarque, setEmbarque] = useState("");
@@ -37,6 +45,19 @@ export default function HomePage() {
   const [enviando, setEnviando] = useState(false);
   const [erro, setErro] = useState("");
   const [rideCriada, setRideCriada] = useState<RideCriada | null>(null);
+  const [propostas, setPropostas] = useState<PropostaRow[]>([]);
+  const [aceitandoId, setAceitandoId] = useState<string | null>(null);
+
+  const carregarPropostas = useCallback(async (rideId: string) => {
+    const supabase = createClient();
+    const { data } = await supabase
+      .from("ride_proposals")
+      .select("id, ride_id, driver_id, valor, status")
+      .eq("ride_id", rideId)
+      .order("valor", { ascending: true });
+
+    setPropostas(data || []);
+  }, []);
 
   useEffect(() => {
     let ativo = true;
@@ -63,6 +84,20 @@ export default function HomePage() {
           user.email?.split("@")[0] ||
           "passageiro";
         setNomeUsuario(nome.split(" ")[0]);
+
+        const { data: rideAtiva } = await supabase
+          .from("rides")
+          .select("id, tipo_veiculo, embarque, destino, status")
+          .eq("passageiro_id", user.id)
+          .in("status", ["aguardando_propostas", "em_negociacao", "aceita"])
+          .order("created_at", { ascending: false })
+          .limit(1)
+          .maybeSingle();
+
+        if (rideAtiva && ativo) {
+          setRideCriada(rideAtiva);
+          await carregarPropostas(rideAtiva.id);
+        }
       } catch {
         // Mantem saudacao padrao se nao houver sessao
       }
@@ -72,11 +107,37 @@ export default function HomePage() {
     return () => {
       ativo = false;
     };
-  }, []);
+  }, [carregarPropostas]);
+
+  useEffect(() => {
+    if (!rideCriada?.id) return;
+
+    const supabase = createClient();
+    const canal = supabase
+      .channel(`proposals-${rideCriada.id}`)
+      .on(
+        "postgres_changes",
+        {
+          event: "*",
+          schema: "public",
+          table: "ride_proposals",
+          filter: `ride_id=eq.${rideCriada.id}`,
+        },
+        () => {
+          carregarPropostas(rideCriada.id);
+        }
+      )
+      .subscribe();
+
+    return () => {
+      supabase.removeChannel(canal);
+    };
+  }, [rideCriada?.id, carregarPropostas]);
 
   async function handleSolicitarCorrida() {
     setErro("");
     setRideCriada(null);
+    setPropostas([]);
 
     const origemLimpa = embarque.trim();
     const destinoLimpo = destino.trim();
@@ -120,6 +181,7 @@ export default function HomePage() {
       setRideCriada(data);
       setEmbarque("");
       setDestino("");
+      await carregarPropostas(data.id);
     } catch (err: unknown) {
       setErro(
         err instanceof Error ? err.message : "Erro ao solicitar a corrida."
@@ -129,11 +191,50 @@ export default function HomePage() {
     }
   }
 
+  async function aceitarProposta(proposta: PropostaRow) {
+    if (!rideCriada) return;
+    setErro("");
+    setAceitandoId(proposta.id);
+
+    try {
+      const supabase = createClient();
+
+      const { error: propErr } = await supabase
+        .from("ride_proposals")
+        .update({ status: "aceita" })
+        .eq("id", proposta.id);
+
+      if (propErr) {
+        setErro(propErr.message);
+        return;
+      }
+
+      const { error: rideErr } = await supabase
+        .from("rides")
+        .update({
+          motorista_id: proposta.driver_id,
+          preco_acordado: proposta.valor,
+          status: "aceita",
+        })
+        .eq("id", rideCriada.id);
+
+      if (rideErr) {
+        setErro(rideErr.message);
+        return;
+      }
+
+      setRideCriada({ ...rideCriada, status: "aceita" });
+      await carregarPropostas(rideCriada.id);
+    } catch (err: unknown) {
+      setErro(err instanceof Error ? err.message : "Erro ao aceitar proposta.");
+    } finally {
+      setAceitandoId(null);
+    }
+  }
+
   return (
     <div className="min-h-screen bg-[#F3F6F8] pb-28 flex justify-center">
-      {/* Container estilo aplicativo movel */}
       <main className="w-full max-w-md bg-[#F3F6F8] min-h-screen shadow-sm relative">
-        {/* Cabecalho Exclusivo MOB'YAUH (Azul Petroleo) */}
         <header className="bg-gradient-to-br from-[#0F4C5C] to-[#16697A] px-5 pt-6 pb-10 rounded-b-3xl shadow-md">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-3">
@@ -158,7 +259,6 @@ export default function HomePage() {
           </div>
         </header>
 
-        {/* Card Principal: PRA ONDE VAMOS? */}
         <section className="px-4 -mt-6">
           <div className="bg-white rounded-2xl shadow-md p-4 space-y-3 border border-gray-100">
             <div className="flex items-center gap-2 text-[#0F4C5C] font-extrabold text-lg">
@@ -166,7 +266,6 @@ export default function HomePage() {
               <span>PRA ONDE VAMOS?</span>
             </div>
 
-            {/* Campo Embarque */}
             <div className="flex items-center gap-2 bg-[#F3F6F8] rounded-xl px-3 py-2.5 border border-gray-200 focus-within:border-[#10B981]">
               <MapPin className="w-5 h-5 text-[#10B981] shrink-0" />
               <input
@@ -178,7 +277,6 @@ export default function HomePage() {
               />
             </div>
 
-            {/* Campo Destino */}
             <div className="flex items-center gap-2 bg-[#F3F6F8] rounded-xl px-3 py-2.5 border border-gray-200 focus-within:border-[#0F4C5C]">
               <Navigation className="w-5 h-5 text-[#0F4C5C] shrink-0" />
               <input
@@ -190,7 +288,6 @@ export default function HomePage() {
               />
             </div>
 
-            {/* Escolha de Veiculo: MOTO ou CARRO */}
             <div className="grid grid-cols-2 gap-3 pt-1">
               <button
                 type="button"
@@ -235,23 +332,50 @@ export default function HomePage() {
             )}
 
             {rideCriada && (
-              <div className="flex items-start gap-2 bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs p-3 rounded-xl">
-                <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5" />
-                <div className="space-y-0.5">
-                  <p className="font-bold">Corrida solicitada ({rideCriada.tipo_veiculo})!</p>
-                  <p>
-                    {rideCriada.embarque} → {rideCriada.destino}
-                  </p>
-                  <p className="text-[11px] text-emerald-700">
-                    Status: {rideCriada.status} · ID: {rideCriada.id.slice(0, 8)}
-                  </p>
+              <div className="bg-emerald-50 border border-emerald-200 text-emerald-900 text-xs p-3 rounded-xl space-y-2">
+                <div className="flex items-start gap-2">
+                  <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5 text-emerald-700" />
+                  <div className="space-y-0.5">
+                    <p className="font-bold">Corrida ({rideCriada.tipo_veiculo})</p>
+                    <p>
+                      {rideCriada.embarque} → {rideCriada.destino}
+                    </p>
+                    <p className="text-[11px] text-emerald-700">
+                      Status: {rideCriada.status} · ID: {rideCriada.id.slice(0, 8)}
+                    </p>
+                  </div>
                 </div>
+
+                {propostas.length > 0 && (
+                  <div className="space-y-1.5 pt-1 border-t border-emerald-200">
+                    <p className="font-bold text-[11px]">Propostas recebidas:</p>
+                    {propostas.map((p) => (
+                      <div
+                        key={p.id}
+                        className="flex items-center justify-between bg-white rounded-lg px-2.5 py-2 border border-emerald-100"
+                      >
+                        <span className="font-bold text-[#0F4C5C]">
+                          R$ {Number(p.valor).toFixed(2)} · {p.status}
+                        </span>
+                        {rideCriada.status !== "aceita" && p.status === "pendente" && (
+                          <button
+                            type="button"
+                            disabled={aceitandoId === p.id}
+                            onClick={() => aceitarProposta(p)}
+                            className="bg-[#10B981] text-white font-bold text-[11px] px-3 py-1 rounded-lg hover:bg-[#059669] disabled:opacity-60"
+                          >
+                            {aceitandoId === p.id ? "Aceitando..." : "Aceitar"}
+                          </button>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                )}
               </div>
             )}
           </div>
         </section>
 
-        {/* Banner de Anuncio Principal */}
         <section className="px-4 mt-5">
           <div className="bg-gradient-to-r from-[#0F4C5C] to-[#10B981] rounded-2xl p-4 shadow-md flex items-center justify-between gap-3 text-white">
             <div className="space-y-1.5">
@@ -278,13 +402,11 @@ export default function HomePage() {
           </div>
         </section>
 
-        {/* Cards Menores de Anuncios e Parceiros */}
         <section className="px-4 mt-5">
           <h3 className="text-sm font-bold text-[#0F4C5C] mb-3">
             Anúncios e parceiros na sua cidade
           </h3>
           <div className="grid grid-cols-2 gap-3">
-            {/* Card 1 */}
             <div className="bg-white rounded-2xl p-3.5 shadow-sm border border-gray-100 flex flex-col justify-between min-h-[125px]">
               <div className="w-9 h-9 rounded-xl bg-orange-50 text-[#F97316] flex items-center justify-center mb-2">
                 <Store className="w-5 h-5" />
@@ -297,25 +419,23 @@ export default function HomePage() {
               </div>
             </div>
 
-            {/* Card 2 */}
             <Link
-              href="/cadastro"
+              href="/corridas"
               className="bg-white rounded-2xl p-3.5 shadow-sm border border-gray-100 flex flex-col justify-between min-h-[125px] hover:border-[#10B981] transition"
             >
               <div className="w-9 h-9 rounded-xl bg-emerald-50 text-[#10B981] flex items-center justify-center mb-2">
                 <ShieldCheck className="w-5 h-5" />
               </div>
               <div>
-                <p className="text-xs font-extrabold text-[#111827]">Seja Motorista</p>
+                <p className="text-xs font-extrabold text-[#111827]">Fila de Corridas</p>
                 <p className="text-[11px] text-gray-500 mt-0.5">
-                  Moto R$ 79,90 · Carro R$ 124,90/mês.
+                  Ver corridas abertas e enviar propostas.
                 </p>
               </div>
             </Link>
           </div>
         </section>
 
-        {/* Barra Inferior em Pilula */}
         <nav className="fixed bottom-4 left-1/2 -translate-x-1/2 bg-white rounded-full shadow-lg border border-gray-200 px-3 py-2 flex items-center gap-2 z-50">
           <Link
             href="/"
@@ -325,11 +445,11 @@ export default function HomePage() {
             <span>Corrida</span>
           </Link>
           <Link
-            href="/cadastro"
+            href="/corridas"
             className="flex items-center gap-1.5 text-gray-600 hover:text-[#0F4C5C] font-semibold text-xs px-4 py-2.5 rounded-full transition"
           >
             <Package className="w-4 h-4" />
-            <span>Entrega</span>
+            <span>Fila</span>
           </Link>
           <Link
             href="/painel"
