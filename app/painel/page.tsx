@@ -8,9 +8,9 @@ import {
   Bike,
   Car,
   Clock,
+  ExternalLink,
   LogOut,
   MapPin,
-  ShieldCheck,
   Users,
   Wallet,
 } from "lucide-react";
@@ -36,23 +36,28 @@ type MotoristaItem = {
   veiculo_modelo?: string | null;
 };
 
-const CIDADES = ["Todas", "Portel", "Breves", "Melgaço"] as const;
-const MUNICIPIOS = ["Portel", "Breves", "Melgaço"] as const;
+type MunicipioItem = {
+  id: string;
+  nome: string;
+  ativo: boolean;
+};
+
 const FILTROS_STATUS = ["Ativas", "Concluídas", "Canceladas", "Todas"] as const;
+const LINK_PAGAMENTO_MOTO = "https://pag.ae/82usd-Gm9";
+const LINK_PAGAMENTO_CARRO = "https://pag.ae/82useRihM";
 
 export default function PainelPage() {
   const router = useRouter();
-  const [userId, setUserId] = useState<string | null>(null);
   const [role, setRole] = useState<string | null>(null);
   const [statusAssinatura, setStatusAssinatura] = useState<string | null>(null);
   const [rides, setRides] = useState<RideItem[]>([]);
   const [motoristas, setMotoristas] = useState<MotoristaItem[]>([]);
+  const [municipios, setMunicipios] = useState<MunicipioItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [aviso, setAviso] = useState("");
-  const [atualizandoAssinatura, setAtualizandoAssinatura] = useState(false);
-  const [atualizandoMotoristaId, setAtualizandoMotoristaId] = useState<string | null>(null);
+  const [atualizandoId, setAtualizandoId] = useState<string | null>(null);
 
-  const [abaAdmin, setAbaAdmin] = useState<"corridas" | "motoristas">("corridas");
+  const [abaAdmin, setAbaAdmin] = useState<"corridas" | "motoristas" | "municipios">("corridas");
   const [cidadeFiltro, setCidadeFiltro] = useState<string>("Todas");
   const [statusFiltro, setStatusFiltro] = useState<string>("Todas");
 
@@ -69,8 +74,6 @@ export default function PainelPage() {
         return;
       }
 
-      setUserId(user.id);
-
       const { data: profile } = await supabase
         .from("profiles")
         .select("role, status_assinatura")
@@ -79,7 +82,13 @@ export default function PainelPage() {
 
       const papel = profile?.role || (user.email === "ibftap@gmail.com" ? "admin" : "passageiro");
       setRole(papel);
-      setStatusAssinatura(profile?.status_assinatura || "pendente");
+      setStatusAssinatura(profile?.status_assinatura || "pausada");
+
+      const { data: munData } = await supabase
+        .from("municipios")
+        .select("id, nome, ativo")
+        .order("nome", { ascending: true });
+      setMunicipios((munData as MunicipioItem[]) || []);
 
       let query = supabase
         .from("rides")
@@ -116,34 +125,9 @@ export default function PainelPage() {
     carregar();
   }, [router]);
 
-  async function alternarAssinatura() {
-    if (!userId || role === "admin") return;
-    setAtualizandoAssinatura(true);
-    setAviso("");
-    const novoStatus = statusAssinatura === "ativa" ? "pausada" : "ativa";
-
-    const supabase = createClient();
-    const { error } = await supabase
-      .from("profiles")
-      .update({ status_assinatura: novoStatus })
-      .eq("id", userId);
-
-    if (error) {
-      setAviso(error.message);
-    } else {
-      setStatusAssinatura(novoStatus);
-      setAviso(
-        novoStatus === "ativa"
-          ? "Assinatura ativada com sucesso!"
-          : "Assinatura pausada."
-      );
-    }
-    setAtualizandoAssinatura(false);
-  }
-
   async function alternarStatusMotorista(motorista: MotoristaItem) {
     if (role !== "admin") return;
-    setAtualizandoMotoristaId(motorista.id);
+    setAtualizandoId(motorista.id);
     setAviso("");
     const novoStatus = motorista.status_assinatura === "ativa" ? "pausada" : "ativa";
 
@@ -161,14 +145,14 @@ export default function PainelPage() {
           m.id === motorista.id ? { ...m, status_assinatura: novoStatus } : m
         )
       );
-      setAviso(`Motorista ${novoStatus === "ativa" ? "ativado" : "desativado"} com sucesso.`);
+      setAviso(`Motorista ${novoStatus === "ativa" ? "ativado" : "pausado"} com sucesso.`);
     }
-    setAtualizandoMotoristaId(null);
+    setAtualizandoId(null);
   }
 
   async function alterarCidadeMotorista(motoristaId: string, novaCidade: string) {
     if (role !== "admin") return;
-    setAtualizandoMotoristaId(motoristaId);
+    setAtualizandoId(motoristaId);
     setAviso("");
 
     const supabase = createClient();
@@ -185,7 +169,32 @@ export default function PainelPage() {
       );
       setAviso(`Município do motorista atualizado para ${novaCidade}.`);
     }
-    setAtualizandoMotoristaId(null);
+    setAtualizandoId(null);
+  }
+
+  async function alternarMunicipio(mun: MunicipioItem) {
+    if (role !== "admin") return;
+    setAtualizandoId(mun.id);
+    setAviso("");
+    const novoAtivo = !mun.ativo;
+
+    const supabase = createClient();
+    const { error } = await supabase
+      .from("municipios")
+      .update({ ativo: novoAtivo })
+      .eq("id", mun.id);
+
+    if (error) {
+      setAviso(error.message);
+    } else {
+      setMunicipios((prev) =>
+        prev.map((item) =>
+          item.id === mun.id ? { ...item, ativo: novoAtivo } : item
+        )
+      );
+      setAviso(`${mun.nome} ${novoAtivo ? "ativado" : "pausado"}.`);
+    }
+    setAtualizandoId(null);
   }
 
   async function sair() {
@@ -194,19 +203,29 @@ export default function PainelPage() {
     router.push("/login");
   }
 
+  const municipiosAtivos = useMemo(
+    () => municipios.filter((m) => m.ativo).map((m) => m.nome),
+    [municipios]
+  );
+
+  const opcoesFiltroCidade = useMemo(() => {
+    if (municipiosAtivos.length <= 1) return municipiosAtivos;
+    return ["Todas", ...municipiosAtivos];
+  }, [municipiosAtivos]);
+
   const ridesPorCidade = useMemo(() => {
-    if (cidadeFiltro === "Todas") return rides;
+    if (cidadeFiltro === "Todas" || municipiosAtivos.length <= 1) return rides;
     return rides.filter(
       (r) => (r.cidade || "Portel").toLowerCase() === cidadeFiltro.toLowerCase()
     );
-  }, [rides, cidadeFiltro]);
+  }, [rides, cidadeFiltro, municipiosAtivos.length]);
 
   const motoristasPorCidade = useMemo(() => {
-    if (cidadeFiltro === "Todas") return motoristas;
+    if (cidadeFiltro === "Todas" || municipiosAtivos.length <= 1) return motoristas;
     return motoristas.filter(
       (m) => (m.cidade || "Portel").toLowerCase() === cidadeFiltro.toLowerCase()
     );
-  }, [motoristas, cidadeFiltro]);
+  }, [motoristas, cidadeFiltro, municipiosAtivos.length]);
 
   const resumo = useMemo(() => {
     const ativas = ridesPorCidade.filter((r) =>
@@ -247,6 +266,7 @@ export default function PainelPage() {
   }, [ridesPorCidade, statusFiltro]);
 
   const ehAdmin = role === "admin";
+  const ehMotorista = role === "motorista";
 
   return (
     <main className="min-h-screen bg-[#F1F5F9] pb-10">
@@ -275,7 +295,9 @@ export default function PainelPage() {
               </h1>
               <p className="text-xs text-white/80 mt-0.5">
                 {role ? `Perfil: ${role}` : "Histórico e status das suas corridas."}
-                {!ehAdmin && statusAssinatura ? ` · Assinatura: ${statusAssinatura}` : ""}
+                {!ehAdmin && ehMotorista && statusAssinatura
+                  ? ` · Status: ${statusAssinatura === "ativa" ? "Ativo" : "Pausado"}`
+                  : ""}
               </p>
             </div>
             <div className="flex items-center gap-2">
@@ -303,20 +325,37 @@ export default function PainelPage() {
             </span>
           </div>
 
-          {!ehAdmin && (
-            <button
-              type="button"
-              disabled={atualizandoAssinatura}
-              onClick={alternarAssinatura}
-              className="w-full mt-3 inline-flex items-center justify-center gap-2 bg-white text-[#0F4C5C] font-bold text-xs py-2.5 rounded-xl hover:bg-slate-100 transition disabled:opacity-60"
-            >
-              <ShieldCheck className="w-4 h-4" />
-              {atualizandoAssinatura
-                ? "Atualizando..."
-                : statusAssinatura === "ativa"
-                ? "Pausar assinatura de motorista"
-                : "Ativar assinatura de motorista"}
-            </button>
+          {ehMotorista && statusAssinatura !== "ativa" && (
+            <div className="mt-3 bg-white rounded-2xl p-3.5 text-slate-800 space-y-2.5">
+              <p className="text-xs font-extrabold text-[#0F4C5C]">
+                Mensalidade do motorista
+              </p>
+              <p className="text-[11px] text-slate-600 leading-relaxed">
+                Seu cadastro está <strong>pausado</strong>. Realize o pagamento da mensalidade para que o administrador ative sua conta:
+              </p>
+              <div className="grid grid-cols-2 gap-2">
+                <a
+                  href={LINK_PAGAMENTO_MOTO}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center justify-center gap-1.5 bg-[#0F4C5C] hover:bg-[#16697A] text-white font-bold text-[11px] py-2.5 px-2 rounded-xl transition"
+                >
+                  <Bike className="w-3.5 h-3.5" />
+                  Pagar Moto
+                  <ExternalLink className="w-3 h-3" />
+                </a>
+                <a
+                  href={LINK_PAGAMENTO_CARRO}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center justify-center gap-1.5 bg-[#F97316] hover:bg-[#EA580C] text-white font-bold text-[11px] py-2.5 px-2 rounded-xl transition"
+                >
+                  <Car className="w-3.5 h-3.5" />
+                  Pagar Carro
+                  <ExternalLink className="w-3 h-3" />
+                </a>
+              </div>
+            </div>
           )}
 
           {aviso && <p className="text-[11px] text-emerald-200 mt-2">{aviso}</p>}
@@ -340,7 +379,7 @@ export default function PainelPage() {
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-2">
+              <div className="grid grid-cols-3 gap-2">
                 <button
                   type="button"
                   onClick={() => setAbaAdmin("corridas")}
@@ -355,7 +394,7 @@ export default function PainelPage() {
                 <button
                   type="button"
                   onClick={() => setAbaAdmin("motoristas")}
-                  className={`inline-flex items-center justify-center gap-1.5 py-2.5 rounded-xl text-xs font-extrabold transition ${
+                  className={`inline-flex items-center justify-center gap-1 py-2.5 rounded-xl text-xs font-extrabold transition ${
                     abaAdmin === "motoristas"
                       ? "bg-[#0F4C5C] text-white shadow-sm"
                       : "bg-white text-slate-700 border border-slate-200"
@@ -364,55 +403,69 @@ export default function PainelPage() {
                   <Users className="w-3.5 h-3.5" />
                   Motoristas ({motoristasPorCidade.length})
                 </button>
+                <button
+                  type="button"
+                  onClick={() => setAbaAdmin("municipios")}
+                  className={`inline-flex items-center justify-center gap-1 py-2.5 rounded-xl text-xs font-extrabold transition ${
+                    abaAdmin === "municipios"
+                      ? "bg-[#0F4C5C] text-white shadow-sm"
+                      : "bg-white text-slate-700 border border-slate-200"
+                  }`}
+                >
+                  <MapPin className="w-3.5 h-3.5" />
+                  Cidades ({municipiosAtivos.length})
+                </button>
               </div>
 
-              <div className="bg-white border border-slate-200 rounded-2xl p-3 shadow-sm space-y-2.5">
-                <div>
-                  <p className="text-[10px] font-bold uppercase text-slate-500 mb-1.5 inline-flex items-center gap-1">
-                    <MapPin className="w-3 h-3" /> Cidade
-                  </p>
-                  <div className="flex flex-wrap gap-1.5">
-                    {CIDADES.map((c) => (
-                      <button
-                        key={c}
-                        type="button"
-                        onClick={() => setCidadeFiltro(c)}
-                        className={`text-[11px] font-bold px-3 py-1.5 rounded-xl transition ${
-                          cidadeFiltro === c
-                            ? "bg-[#0F4C5C] text-white"
-                            : "bg-slate-100 text-slate-700 hover:bg-slate-200"
-                        }`}
-                      >
-                        {c}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-
-                {abaAdmin === "corridas" && (
+              {abaAdmin !== "municipios" && (
+                <div className="bg-white border border-slate-200 rounded-2xl p-3 shadow-sm space-y-2.5">
                   <div>
-                    <p className="text-[10px] font-bold uppercase text-slate-500 mb-1.5">
-                      Status
+                    <p className="text-[10px] font-bold uppercase text-slate-500 mb-1.5 inline-flex items-center gap-1">
+                      <MapPin className="w-3 h-3" /> Município em execução
                     </p>
                     <div className="flex flex-wrap gap-1.5">
-                      {FILTROS_STATUS.map((s) => (
+                      {opcoesFiltroCidade.map((c) => (
                         <button
-                          key={s}
+                          key={c}
                           type="button"
-                          onClick={() => setStatusFiltro(s)}
+                          onClick={() => setCidadeFiltro(c)}
                           className={`text-[11px] font-bold px-3 py-1.5 rounded-xl transition ${
-                            statusFiltro === s
-                              ? "bg-[#F97316] text-white"
+                            (opcoesFiltroCidade.length === 1 ? opcoesFiltroCidade[0] : cidadeFiltro) === c
+                              ? "bg-[#0F4C5C] text-white"
                               : "bg-slate-100 text-slate-700 hover:bg-slate-200"
                           }`}
                         >
-                          {s}
+                          {c}
                         </button>
                       ))}
                     </div>
                   </div>
-                )}
-              </div>
+
+                  {abaAdmin === "corridas" && (
+                    <div>
+                      <p className="text-[10px] font-bold uppercase text-slate-500 mb-1.5">
+                        Status
+                      </p>
+                      <div className="flex flex-wrap gap-1.5">
+                        {FILTROS_STATUS.map((s) => (
+                          <button
+                            key={s}
+                            type="button"
+                            onClick={() => setStatusFiltro(s)}
+                            className={`text-[11px] font-bold px-3 py-1.5 rounded-xl transition ${
+                              statusFiltro === s
+                                ? "bg-[#F97316] text-white"
+                                : "bg-slate-100 text-slate-700 hover:bg-slate-200"
+                            }`}
+                          >
+                            {s}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
             </>
           )}
 
@@ -420,10 +473,36 @@ export default function PainelPage() {
             <div className="bg-white rounded-2xl p-6 text-center text-xs text-slate-500 shadow-sm">
               Carregando...
             </div>
+          ) : ehAdmin && abaAdmin === "municipios" ? (
+            municipios.map((mun) => (
+              <div
+                key={mun.id}
+                className="bg-white rounded-2xl p-4 shadow-sm border border-slate-100 flex items-center justify-between"
+              >
+                <div>
+                  <p className="text-sm font-extrabold text-[#0F4C5C]">{mun.nome}</p>
+                  <p className="text-[11px] text-slate-500">
+                    {mun.ativo ? "Em execução (visível no app)" : "Pausado (oculto no app)"}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  disabled={atualizandoId === mun.id}
+                  onClick={() => alternarMunicipio(mun)}
+                  className={`px-4 py-2 rounded-xl text-xs font-bold text-white transition disabled:opacity-60 ${
+                    mun.ativo
+                      ? "bg-orange-600 hover:bg-orange-700"
+                      : "bg-emerald-600 hover:bg-emerald-700"
+                  }`}
+                >
+                  {atualizandoId === mun.id ? "Salvando..." : mun.ativo ? "Pausar" : "Ativar"}
+                </button>
+              </div>
+            ))
           ) : ehAdmin && abaAdmin === "motoristas" ? (
             motoristasPorCidade.length === 0 ? (
               <div className="bg-white rounded-2xl p-6 text-center text-xs text-slate-500 shadow-sm">
-                Nenhum motorista encontrado para este município.
+                Nenhum motorista encontrado.
               </div>
             ) : (
               motoristasPorCidade.map((m) => {
@@ -450,27 +529,27 @@ export default function PainelPage() {
                             : "bg-amber-50 text-amber-700"
                         }`}
                       >
-                        {ativo ? "Ativa" : m.status_assinatura || "pendente"}
+                        {ativo ? "Ativo" : "Pausado"}
                       </span>
                     </div>
 
                     <div className="flex items-center gap-2">
                       <select
                         value={m.cidade || "Portel"}
-                        disabled={atualizandoMotoristaId === m.id}
+                        disabled={atualizandoId === m.id}
                         onChange={(e) => alterarCidadeMotorista(m.id, e.target.value)}
                         className="flex-1 border border-slate-300 rounded-xl px-3 py-2 text-xs font-semibold text-slate-700 bg-white"
                       >
-                        {MUNICIPIOS.map((mun) => (
-                          <option key={mun} value={mun}>
-                            {mun}
+                        {municipios.map((mun) => (
+                          <option key={mun.id} value={mun.nome}>
+                            {mun.nome}
                           </option>
                         ))}
                       </select>
 
                       <button
                         type="button"
-                        disabled={atualizandoMotoristaId === m.id}
+                        disabled={atualizandoId === m.id}
                         onClick={() => alternarStatusMotorista(m)}
                         className={`px-4 py-2 rounded-xl text-xs font-bold text-white transition disabled:opacity-60 ${
                           ativo
@@ -478,11 +557,7 @@ export default function PainelPage() {
                             : "bg-emerald-600 hover:bg-emerald-700"
                         }`}
                       >
-                        {atualizandoMotoristaId === m.id
-                          ? "Salvando..."
-                          : ativo
-                          ? "Desativar"
-                          : "Ativar"}
+                        {atualizandoId === m.id ? "Salvando..." : ativo ? "Pausar" : "Ativar"}
                       </button>
                     </div>
                   </div>
