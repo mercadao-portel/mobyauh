@@ -40,6 +40,17 @@ interface PropostaRow {
 }
 
 export default function HomePage() {
+  function obterGpsAtual(): Promise<{ lat: number; lng: number } | null> {
+    return new Promise((resolve) => {
+      if (typeof navigator === 'undefined' || !navigator.geolocation) { resolve(null); return; }
+      navigator.geolocation.getCurrentPosition(
+        (pos) => resolve({ lat: pos.coords.latitude, lng: pos.coords.longitude }),
+        () => resolve(null),
+        { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }
+      );
+    });
+  }
+
   const router = useRouter();
   const [embarque, setEmbarque] = useState("");
   const [destino, setDestino] = useState("");
