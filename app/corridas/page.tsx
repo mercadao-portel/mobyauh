@@ -207,7 +207,7 @@ export default function CorridasPage() {
         : encodeURIComponent(/portel|pa\b/i.test(endereco) ? endereco : `${endereco}, Portel - PA`);
     const modo = tipoVeiculo === "MOTO" ? "two_wheeler" : "driving";
     window.open(
-      `https://www.google.com/maps/dir/?api=1&destination=${destinoParam}&travelmode=${modo}`,
+      `https://www.google.com/maps/dir/?api=1&destination=${destinoParam}&travelmode=${modo}&dir_action=navigate`,
       "_blank",
       "noopener,noreferrer"
     );
