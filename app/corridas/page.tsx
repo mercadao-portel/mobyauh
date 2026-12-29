@@ -185,9 +185,10 @@ export default function CorridasPage() {
   async function iniciarCorrida(ride: RideRow) {
     setErro("");
     setMensagem("");
-    const digitado = (codigos[ride.id] || "").trim();
-    if (!ride.codigo_inicio || digitado !== ride.codigo_inicio.trim()) {
-      setErro("Codigo de inicio invalido.");
+    const digitado = (codigos[ride.id] || "").replace(/\D/g, "").slice(0, 4);
+    const esperado = (ride.codigo_inicio || "").replace(/\D/g, "").slice(0, 4);
+    if (esperado.length !== 4 || digitado !== esperado) {
+      setErro("Código de início inválido. Confira os 4 dígitos com o passageiro.");
       return;
     }
 

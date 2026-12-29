@@ -283,7 +283,12 @@ export default function HomePage() {
         .single();
 
       if (rideErr) {
-        setErro(rideErr.message);
+        setErro(`Falha ao gravar código de início: ${rideErr.message}`);
+        return;
+      }
+
+      if (!rideAtualizada?.codigo_inicio) {
+        setErro("Código de início não foi persistido no banco. Verifique coluna e RLS de rides.");
         return;
       }
 
