@@ -60,6 +60,8 @@ export default function PainelPage() {
   const [abaAdmin, setAbaAdmin] = useState<"corridas" | "motoristas" | "municipios">("corridas");
   const [cidadeFiltro, setCidadeFiltro] = useState<string>("Todas");
   const [statusFiltro, setStatusFiltro] = useState<string>("Todas");
+  const [novoMunicipio, setNovoMunicipio] = useState<string>("");
+  const [adicionandoMunicipio, setAdicionandoMunicipio] = useState<boolean>(false);
 
   useEffect(() => {
     const supabase = createClient();
@@ -195,6 +197,32 @@ export default function PainelPage() {
       setAviso(`${mun.nome} ${novoAtivo ? "ativado" : "pausado"}.`);
     }
     setAtualizandoId(null);
+  }
+
+  async function adicionarMunicipio() {
+    if (role !== "admin") return;
+    const nome = novoMunicipio.trim();
+    if (!nome) return;
+    setAdicionandoMunicipio(true);
+    setAviso("");
+
+    const supabase = createClient();
+    const { data, error } = await supabase
+      .from("municipios")
+      .insert({ nome, ativo: false })
+      .select("id, nome, ativo")
+      .single();
+
+    if (error) {
+      setAviso(error.message);
+    } else if (data) {
+      setMunicipios((prev) =>
+        [...prev, data as MunicipioItem].sort((a, b) => a.nome.localeCompare(b.nome))
+      );
+      setNovoMunicipio("");
+      setAviso(`${nome} adicionado (pausado). Clique em Ativar quando estiver pronto.`);
+    }
+    setAdicionandoMunicipio(false);
   }
 
   async function sair() {
@@ -474,31 +502,50 @@ export default function PainelPage() {
               Carregando...
             </div>
           ) : ehAdmin && abaAdmin === "municipios" ? (
-            municipios.map((mun) => (
-              <div
-                key={mun.id}
-                className="bg-white rounded-2xl p-4 shadow-sm border border-slate-100 flex items-center justify-between"
-              >
-                <div>
-                  <p className="text-sm font-extrabold text-[#0F4C5C]">{mun.nome}</p>
-                  <p className="text-[11px] text-slate-500">
-                    {mun.ativo ? "Em execução (visível no app)" : "Pausado (oculto no app)"}
-                  </p>
-                </div>
+            <>
+              <div className="bg-white rounded-2xl p-4 shadow-sm border border-slate-100 flex items-center gap-2">
+                <input
+                  type="text"
+                  value={novoMunicipio}
+                  onChange={(e) => setNovoMunicipio(e.target.value)}
+                  placeholder="Nome do novo município (ex: Bagre)"
+                  className="flex-1 bg-[#F3F6F8] border border-gray-200 rounded-xl px-3 py-2 text-xs font-semibold text-slate-700 outline-none focus:border-[#10B981]"
+                />
                 <button
                   type="button"
-                  disabled={atualizandoId === mun.id}
-                  onClick={() => alternarMunicipio(mun)}
-                  className={`px-4 py-2 rounded-xl text-xs font-bold text-white transition disabled:opacity-60 ${
-                    mun.ativo
-                      ? "bg-orange-600 hover:bg-orange-700"
-                      : "bg-emerald-600 hover:bg-emerald-700"
-                  }`}
+                  disabled={adicionandoMunicipio || !novoMunicipio.trim()}
+                  onClick={adicionarMunicipio}
+                  className="bg-[#0F4C5C] hover:bg-[#16697A] text-white font-bold text-xs px-4 py-2 rounded-xl transition disabled:opacity-60"
                 >
-                  {atualizandoId === mun.id ? "Salvando..." : mun.ativo ? "Pausar" : "Ativar"}
+                  {adicionandoMunicipio ? "Salvando..." : "+ Adicionar"}
                 </button>
               </div>
-            ))
+              {municipios.map((mun) => (
+                <div
+                  key={mun.id}
+                  className="bg-white rounded-2xl p-4 shadow-sm border border-slate-100 flex items-center justify-between"
+                >
+                  <div>
+                    <p className="text-sm font-extrabold text-[#0F4C5C]">{mun.nome}</p>
+                    <p className="text-[11px] text-slate-500">
+                      {mun.ativo ? "Em execução (visível no app)" : "Pausado (oculto no app)"}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    disabled={atualizandoId === mun.id}
+                    onClick={() => alternarMunicipio(mun)}
+                    className={`px-4 py-2 rounded-xl text-xs font-bold text-white transition disabled:opacity-60 ${
+                      mun.ativo
+                        ? "bg-orange-600 hover:bg-orange-700"
+                        : "bg-emerald-600 hover:bg-emerald-700"
+                    }`}
+                  >
+                    {atualizandoId === mun.id ? "Salvando..." : mun.ativo ? "Pausar" : "Ativar"}
+                  </button>
+                </div>
+              ))}
+            </>
           ) : ehAdmin && abaAdmin === "motoristas" ? (
             motoristasPorCidade.length === 0 ? (
               <div className="bg-white rounded-2xl p-6 text-center text-xs text-slate-500 shadow-sm">
