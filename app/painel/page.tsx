@@ -1,160 +1,117 @@
 "use client";
 
-import { useEffect, useState, useCallback } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   ArrowLeft,
-  Car,
   Bike,
-  CheckCircle2,
+  Car,
   Clock,
-  Wallet,
   LogOut,
+  MapPin,
   ShieldCheck,
-  Star,
+  Wallet,
 } from "lucide-react";
 import { createClient } from "@/lib/supabase";
 
-interface RidePainel {
+type RideItem = {
   id: string;
   tipo_veiculo: string;
   embarque: string;
   destino: string;
   status: string;
   preco_acordado: number | null;
-  codigo_inicio: string | null;
-  avaliacao_nota: number | null;
-  created_at: string;
-}
+  cidade?: string | null;
+  created_at?: string;
+};
 
-interface PropostaResumo {
-  ride_id: string;
-  valor: number;
-  status: string;
-}
+const CIDADES = ["Todas", "Portel", "Breves", "Melgaço"] as const;
+const FILTROS_STATUS = ["Ativas", "Concluídas", "Canceladas", "Todas"] as const;
 
 export default function PainelPage() {
   const router = useRouter();
-  const [rides, setRides] = useState<RidePainel[]>([]);
-  const [propostasPorRide, setPropostasPorRide] = useState<Record<string, PropostaResumo>>({});
-  const [loading, setLoading] = useState(true);
   const [userId, setUserId] = useState<string | null>(null);
-  const [role, setRole] = useState<string>("");
-  const [statusAssinatura, setStatusAssinatura] = useState<string>("");
-  const [salvandoAssinatura, setSalvandoAssinatura] = useState(false);
-  const [avaliandoId, setAvaliandoId] = useState<string | null>(null);
+  const [role, setRole] = useState<string | null>(null);
+  const [statusAssinatura, setStatusAssinatura] = useState<string | null>(null);
+  const [rides, setRides] = useState<RideItem[]>([]);
+  const [loading, setLoading] = useState(true);
   const [aviso, setAviso] = useState("");
+  const [atualizandoAssinatura, setAtualizandoAssinatura] = useState(false);
 
-  const carregar = useCallback(async () => {
-    const supabase = createClient();
-    const {
-      data: { user },
-    } = await supabase.auth.getUser();
-    if (!user) {
-      router.push("/login");
-      return;
-    }
-    setUserId(user.id);
-
-    const { data: profile } = await supabase
-      .from("profiles")
-      .select("role, status_assinatura")
-      .eq("id", user.id)
-      .maybeSingle();
-
-    if (profile) {
-      setRole(profile.role || "");
-      setStatusAssinatura(profile.status_assinatura || "");
-    }
-
-    const { data: minhasPropostas } = await supabase
-      .from("ride_proposals")
-      .select("ride_id, valor, status")
-      .eq("driver_id", user.id);
-
-    const mapaPropostas: Record<string, PropostaResumo> = {};
-    const rideIdsPropostos: string[] = [];
-    for (const p of minhasPropostas || []) {
-      mapaPropostas[p.ride_id] = {
-        ride_id: p.ride_id,
-        valor: Number(p.valor),
-        status: p.status,
-      };
-      rideIdsPropostos.push(p.ride_id);
-    }
-    setPropostasPorRide(mapaPropostas);
-
-    let query = supabase
-      .from("rides")
-      .select(
-        "id, tipo_veiculo, embarque, destino, status, preco_acordado, codigo_inicio, avaliacao_nota, created_at"
-      )
-      .order("created_at", { ascending: false })
-      .limit(20);
-
-    if (rideIdsPropostos.length > 0) {
-      query = query.or(
-        `passageiro_id.eq.${user.id},motorista_id.eq.${user.id},id.in.(${rideIdsPropostos.join(",")})`
-      );
-    } else {
-      query = query.or(`passageiro_id.eq.${user.id},motorista_id.eq.${user.id}`);
-    }
-
-    const { data } = await query;
-    setRides((data as RidePainel[]) || []);
-    setLoading(false);
-  }, [router]);
+  const [cidadeFiltro, setCidadeFiltro] = useState<string>("Todas");
+  const [statusFiltro, setStatusFiltro] = useState<string>("Todas");
 
   useEffect(() => {
+    const supabase = createClient();
+
+    async function carregar() {
+      const {
+        data: { user },
+      } = await supabase.auth.getUser();
+
+      if (!user) {
+        router.replace("/login");
+        return;
+      }
+
+      setUserId(user.id);
+
+      const { data: profile } = await supabase
+        .from("profiles")
+        .select("role, status_assinatura")
+        .eq("id", user.id)
+        .maybeSingle();
+
+      const papel = profile?.role || "passageiro";
+      setRole(papel);
+      setStatusAssinatura(profile?.status_assinatura || "pendente");
+
+      let query = supabase
+        .from("rides")
+        .select("id, tipo_veiculo, embarque, destino, status, preco_acordado, cidade, created_at")
+        .order("created_at", { ascending: false });
+
+      if (papel !== "admin") {
+        query = query.or(`passageiro_id.eq.${user.id},motorista_id.eq.${user.id}`);
+      }
+
+      const { data, error } = await query;
+      if (error) {
+        setAviso(error.message);
+      } else {
+        setRides((data as RideItem[]) || []);
+      }
+
+      setLoading(false);
+    }
+
     carregar();
-  }, [carregar]);
+  }, [router]);
 
   async function alternarAssinatura() {
-    if (!userId) return;
+    if (!userId || role === "admin") return;
+    setAtualizandoAssinatura(true);
     setAviso("");
-    setSalvandoAssinatura(true);
-    try {
-      const supabase = createClient();
-      const novoStatus = statusAssinatura === "ativa" ? "pendente" : "ativa";
-      const { error } = await supabase
-        .from("profiles")
-        .update({ status_assinatura: novoStatus })
-        .eq("id", userId);
+    const novoStatus = statusAssinatura === "ativa" ? "pausada" : "ativa";
 
-      if (error) {
-        setAviso(error.message);
-        return;
-      }
-      setRole("motorista");
+    const supabase = createClient();
+    const { error } = await supabase
+      .from("profiles")
+      .update({ status_assinatura: novoStatus })
+      .eq("id", userId);
+
+    if (error) {
+      setAviso(error.message);
+    } else {
       setStatusAssinatura(novoStatus);
-      setAviso(`Assinatura atualizada para: ${novoStatus}.`);
-    } finally {
-      setSalvandoAssinatura(false);
-    }
-  }
-
-  async function avaliarCorrida(rideId: string, nota: number) {
-    setAviso("");
-    setAvaliandoId(rideId);
-    try {
-      const supabase = createClient();
-      const { error } = await supabase
-        .from("rides")
-        .update({ avaliacao_nota: nota })
-        .eq("id", rideId);
-
-      if (error) {
-        setAviso(error.message);
-        return;
-      }
-      setRides((prev) =>
-        prev.map((r) => (r.id === rideId ? { ...r, avaliacao_nota: nota } : r))
+      setAviso(
+        novoStatus === "ativa"
+          ? "Assinatura ativada com sucesso!"
+          : "Assinatura pausada."
       );
-      setAviso(`Avaliação ${nota}/5 salva.`);
-    } finally {
-      setAvaliandoId(null);
     }
+    setAtualizandoAssinatura(false);
   }
 
   async function sair() {
@@ -163,15 +120,58 @@ export default function PainelPage() {
     router.push("/login");
   }
 
-  const totalConcluidas = rides
-    .filter((r) => r.status === "concluida" && r.preco_acordado !== null)
-    .reduce((acc, r) => acc + Number(r.preco_acordado || 0), 0);
+  const ridesPorCidade = useMemo(() => {
+    if (cidadeFiltro === "Todas") return rides;
+    return rides.filter(
+      (r) => (r.cidade || "Portel").toLowerCase() === cidadeFiltro.toLowerCase()
+    );
+  }, [rides, cidadeFiltro]);
+
+  const resumo = useMemo(() => {
+    const ativas = ridesPorCidade.filter((r) =>
+      ["aguardando_propostas", "em_negociacao", "aceita", "a_caminho", "em_andamento"].includes(
+        r.status
+      )
+    ).length;
+    const concluidas = ridesPorCidade.filter((r) => r.status === "concluida");
+    const canceladas = ridesPorCidade.filter((r) => r.status === "cancelada").length;
+    const totalConcluido = concluidas.reduce(
+      (acc, r) => acc + Number(r.preco_acordado || 0),
+      0
+    );
+
+    return {
+      ativas,
+      concluidas: concluidas.length,
+      canceladas,
+      totalConcluido,
+    };
+  }, [ridesPorCidade]);
+
+  const ridesFiltradas = useMemo(() => {
+    if (statusFiltro === "Ativas") {
+      return ridesPorCidade.filter((r) =>
+        ["aguardando_propostas", "em_negociacao", "aceita", "a_caminho", "em_andamento"].includes(
+          r.status
+        )
+      );
+    }
+    if (statusFiltro === "Concluídas") {
+      return ridesPorCidade.filter((r) => r.status === "concluida");
+    }
+    if (statusFiltro === "Canceladas") {
+      return ridesPorCidade.filter((r) => r.status === "cancelada");
+    }
+    return ridesPorCidade;
+  }, [ridesPorCidade, statusFiltro]);
+
+  const ehAdmin = role === "admin";
 
   return (
-    <div className="min-h-screen bg-[#F3F6F8] pb-12 flex justify-center">
-      <main className="w-full max-w-md min-h-screen bg-[#F3F6F8]">
+    <main className="min-h-screen bg-[#F1F5F9] pb-10">
+      <div className="max-w-xl mx-auto">
         <header className="bg-gradient-to-br from-[#0F4C5C] to-[#16697A] px-5 pt-6 pb-8 rounded-b-3xl text-white shadow-md">
-          <div className="flex items-center justify-between mb-3">
+          <div className="flex items-center justify-between mb-4">
             <Link
               href="/"
               className="inline-flex items-center gap-1.5 text-xs font-semibold text-white/90 hover:text-white"
@@ -186,132 +186,175 @@ export default function PainelPage() {
               <LogOut className="w-4 h-4" /> Sair
             </button>
           </div>
-          <div className="flex items-center justify-between">
+
+          <div className="flex items-center justify-between gap-2">
             <div>
-              <h1 className="text-xl font-extrabold">Painel MOB&apos;YAUH</h1>
-              <p className="text-xs text-white/80 mt-1">
+              <h1 className="text-xl font-extrabold tracking-tight">
+                {ehAdmin ? "Gestão MOB'YAUH" : "Painel MOB'YAUH"}
+              </h1>
+              <p className="text-xs text-white/80 mt-0.5">
                 {role ? `Perfil: ${role}` : "Histórico e status das suas corridas."}
-                {role !== "admin" && statusAssinatura ? ` · Assinatura: ${statusAssinatura}` : ""}
+                {!ehAdmin && statusAssinatura ? ` · Assinatura: ${statusAssinatura}` : ""}
               </p>
             </div>
-            <Link
-              href="/corridas"
-              className="bg-[#10B981] text-white text-xs font-bold px-3.5 py-2 rounded-xl shadow"
-            >
-              Fila
-            </Link>
-            <Link
-              href="/chat"
-              className="bg-white/15 hover:bg-white/25 text-white font-bold text-xs px-3 py-2 rounded-xl transition"
-            >
-              Chat
-            </Link>
+            <div className="flex items-center gap-2">
+              <Link
+                href="/corridas"
+                className="bg-[#10B981] hover:bg-[#059669] text-white font-bold text-xs px-3.5 py-2 rounded-xl transition"
+              >
+                Fila
+              </Link>
+              <Link
+                href="/chat"
+                className="bg-white/15 hover:bg-white/25 text-white font-bold text-xs px-3.5 py-2 rounded-xl transition"
+              >
+                Chat
+              </Link>
+            </div>
           </div>
 
-          <div className="mt-4 bg-white/15 rounded-2xl p-3 flex items-center justify-between">
-            <span className="inline-flex items-center gap-2 text-xs font-semibold">
+          <div className="mt-4 bg-white/10 rounded-2xl px-4 py-3 flex items-center justify-between">
+            <span className="inline-flex items-center gap-2 text-xs font-semibold text-white/90">
               <Wallet className="w-4 h-4" /> Total concluído
             </span>
-            <span className="text-sm font-extrabold">R$ {totalConcluidas.toFixed(2)}</span>
+            <span className="text-base font-extrabold">
+              R$ {resumo.totalConcluido.toFixed(2)}
+            </span>
           </div>
 
-          {role !== "admin" && (<button
-            type="button"
-            disabled={salvandoAssinatura}
-            onClick={alternarAssinatura}
-            className="mt-3 w-full inline-flex items-center justify-center gap-2 bg-white text-[#0F4C5C] font-bold text-xs py-2.5 rounded-xl hover:bg-gray-50 transition disabled:opacity-60"
-          >
-            <ShieldCheck className="w-4 h-4 text-[#10B981]" />
-            {salvandoAssinatura
-              ? "Atualizando..."
-              : statusAssinatura === "ativa"
-              ? "Pausar assinatura de motorista"
-              : "Ativar assinatura de motorista"}
-          </button>)}
+          {!ehAdmin && (
+            <button
+              type="button"
+              disabled={atualizandoAssinatura}
+              onClick={alternarAssinatura}
+              className="w-full mt-3 inline-flex items-center justify-center gap-2 bg-white text-[#0F4C5C] font-bold text-xs py-2.5 rounded-xl hover:bg-slate-100 transition disabled:opacity-60"
+            >
+              <ShieldCheck className="w-4 h-4" />
+              {atualizandoAssinatura
+                ? "Atualizando..."
+                : statusAssinatura === "ativa"
+                ? "Pausar assinatura de motorista"
+                : "Ativar assinatura de motorista"}
+            </button>
+          )}
 
           {aviso && <p className="text-[11px] text-emerald-200 mt-2">{aviso}</p>}
         </header>
 
         <section className="px-4 -mt-4 space-y-3">
+          {ehAdmin && (
+            <>
+              <div className="grid grid-cols-3 gap-2">
+                <div className="bg-white border border-slate-200 rounded-2xl p-3 text-center shadow-sm">
+                  <p className="text-[10px] font-bold uppercase text-slate-500">Ativas</p>
+                  <p className="text-lg font-extrabold text-[#0F4C5C]">{resumo.ativas}</p>
+                </div>
+                <div className="bg-white border border-slate-200 rounded-2xl p-3 text-center shadow-sm">
+                  <p className="text-[10px] font-bold uppercase text-slate-500">Concluídas</p>
+                  <p className="text-lg font-extrabold text-emerald-600">{resumo.concluidas}</p>
+                </div>
+                <div className="bg-white border border-slate-200 rounded-2xl p-3 text-center shadow-sm">
+                  <p className="text-[10px] font-bold uppercase text-slate-500">Canceladas</p>
+                  <p className="text-lg font-extrabold text-orange-600">{resumo.canceladas}</p>
+                </div>
+              </div>
+
+              <div className="bg-white border border-slate-200 rounded-2xl p-3 shadow-sm space-y-2.5">
+                <div>
+                  <p className="text-[10px] font-bold uppercase text-slate-500 mb-1.5 inline-flex items-center gap-1">
+                    <MapPin className="w-3 h-3" /> Cidade
+                  </p>
+                  <div className="flex flex-wrap gap-1.5">
+                    {CIDADES.map((c) => (
+                      <button
+                        key={c}
+                        type="button"
+                        onClick={() => setCidadeFiltro(c)}
+                        className={`text-[11px] font-bold px-3 py-1.5 rounded-xl transition ${
+                          cidadeFiltro === c
+                            ? "bg-[#0F4C5C] text-white"
+                            : "bg-slate-100 text-slate-700 hover:bg-slate-200"
+                        }`}
+                      >
+                        {c}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div>
+                  <p className="text-[10px] font-bold uppercase text-slate-500 mb-1.5">
+                    Status
+                  </p>
+                  <div className="flex flex-wrap gap-1.5">
+                    {FILTROS_STATUS.map((s) => (
+                      <button
+                        key={s}
+                        type="button"
+                        onClick={() => setStatusFiltro(s)}
+                        className={`text-[11px] font-bold px-3 py-1.5 rounded-xl transition ${
+                          statusFiltro === s
+                            ? "bg-[#F97316] text-white"
+                            : "bg-slate-100 text-slate-700 hover:bg-slate-200"
+                        }`}
+                      >
+                        {s}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            </>
+          )}
+
           {loading ? (
-            <div className="bg-white rounded-2xl p-5 text-center text-xs text-gray-500 shadow-sm">
-              Carregando...
+            <div className="bg-white rounded-2xl p-6 text-center text-xs text-slate-500 shadow-sm">
+              Carregando corridas...
             </div>
-          ) : rides.length === 0 ? (
-            <div className="bg-white rounded-2xl p-5 text-center text-xs text-gray-500 shadow-sm">
-              Nenhuma corrida registrada.
+          ) : ridesFiltradas.length === 0 ? (
+            <div className="bg-white rounded-2xl p-6 text-center text-xs text-slate-500 shadow-sm">
+              Nenhuma corrida encontrada para o filtro selecionado.
             </div>
           ) : (
-            rides.map((r) => {
-              const proposta = propostasPorRide[r.id];
-              return (
-                <div
-                  key={r.id}
-                  className="bg-white rounded-2xl p-4 shadow-sm border border-gray-100 space-y-2"
-                >
-                  <div className="flex items-center justify-between">
-                    <span className="inline-flex items-center gap-1.5 text-xs font-extrabold text-[#0F4C5C] bg-[#10B981]/15 px-2.5 py-1 rounded-full">
-                      {r.tipo_veiculo === "CARRO" ? (
-                        <Car className="w-3.5 h-3.5" />
-                      ) : (
+            ridesFiltradas.map((ride) => (
+              <div
+                key={ride.id}
+                className="bg-white rounded-2xl p-4 shadow-sm border border-slate-100 space-y-2"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <span className="inline-flex items-center gap-1 bg-emerald-50 text-[#0F4C5C] font-extrabold text-[11px] px-2.5 py-1 rounded-full">
+                      {ride.tipo_veiculo === "MOTO" ? (
                         <Bike className="w-3.5 h-3.5" />
-                      )}
-                      {r.tipo_veiculo}
-                    </span>
-                    <span className="inline-flex items-center gap-1 text-[11px] font-bold text-[#0F4C5C]">
-                      {r.status === "concluida" ? (
-                        <CheckCircle2 className="w-3.5 h-3.5 text-[#10B981]" />
                       ) : (
-                        <Clock className="w-3.5 h-3.5 text-[#F97316]" />
+                        <Car className="w-3.5 h-3.5" />
                       )}
-                      {r.status}
+                      {ride.tipo_veiculo}
+                    </span>
+                    <span className="text-[10px] font-bold text-slate-500 bg-slate-100 px-2 py-0.5 rounded-full">
+                      {ride.cidade || "Portel"}
                     </span>
                   </div>
-                  <p className="text-xs text-[#111827] font-semibold">
-                    {r.embarque} → {r.destino}
-                  </p>
-                  <div className="flex items-center justify-between text-[11px] text-gray-500">
-                    <span>
-                      {r.preco_acordado !== null
-                        ? `Acordado: R$ ${Number(r.preco_acordado).toFixed(2)}`
-                        : proposta
-                        ? `Proposta: R$ ${proposta.valor.toFixed(2)} (${proposta.status})`
-                        : "Aguardando valor"}
-                    </span>
-                    {r.codigo_inicio && <span>Código: {r.codigo_inicio}</span>}
-                  </div>
-
-                  {r.status === "concluida" && (
-                    <div className="pt-2 border-t border-gray-100 flex items-center justify-between">
-                      <span className="text-[11px] font-semibold text-gray-600">
-                        {r.avaliacao_nota ? `Nota: ${r.avaliacao_nota}/5` : "Avaliar corrida:"}
-                      </span>
-                      <div className="flex items-center gap-1">
-                        {[1, 2, 3, 4, 5].map((nota) => (
-                          <button
-                            key={nota}
-                            type="button"
-                            disabled={avaliandoId === r.id}
-                            onClick={() => avaliarCorrida(r.id, nota)}
-                            className={`p-1 rounded transition ${
-                              (r.avaliacao_nota || 0) >= nota
-                                ? "text-amber-500"
-                                : "text-gray-300 hover:text-amber-400"
-                            }`}
-                            aria-label={`Avaliar ${nota} estrelas`}
-                          >
-                            <Star className="w-4 h-4 fill-current" />
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-                  )}
+                  <span className="inline-flex items-center gap-1 text-[11px] font-bold text-orange-600">
+                    <Clock className="w-3.5 h-3.5" />
+                    {ride.status}
+                  </span>
                 </div>
-              );
-            })
+
+                <p className="text-xs font-bold text-slate-800">
+                  {ride.embarque} → {ride.destino}
+                </p>
+
+                <p className="text-[11px] text-slate-500">
+                  {ride.preco_acordado !== null
+                    ? `Valor: R$ ${Number(ride.preco_acordado).toFixed(2)}`
+                    : "Aguardando valor"}
+                </p>
+              </div>
+            ))
           )}
         </section>
-      </main>
-    </div>
+      </div>
+    </main>
   );
 }
