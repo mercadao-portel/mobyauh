@@ -28,9 +28,16 @@ interface RidePainel {
   created_at: string;
 }
 
+interface PropostaResumo {
+  ride_id: string;
+  valor: number;
+  status: string;
+}
+
 export default function PainelPage() {
   const router = useRouter();
   const [rides, setRides] = useState<RidePainel[]>([]);
+  const [propostasPorRide, setPropostasPorRide] = useState<Record<string, PropostaResumo>>({});
   const [loading, setLoading] = useState(true);
   const [userId, setUserId] = useState<string | null>(null);
   const [role, setRole] = useState<string>("");
@@ -61,15 +68,40 @@ export default function PainelPage() {
       setStatusAssinatura(profile.status_assinatura || "");
     }
 
-    const { data } = await supabase
+    const { data: minhasPropostas } = await supabase
+      .from("ride_proposals")
+      .select("ride_id, valor, status")
+      .eq("driver_id", user.id);
+
+    const mapaPropostas: Record<string, PropostaResumo> = {};
+    const rideIdsPropostos: string[] = [];
+    for (const p of minhasPropostas || []) {
+      mapaPropostas[p.ride_id] = {
+        ride_id: p.ride_id,
+        valor: Number(p.valor),
+        status: p.status,
+      };
+      rideIdsPropostos.push(p.ride_id);
+    }
+    setPropostasPorRide(mapaPropostas);
+
+    let query = supabase
       .from("rides")
       .select(
         "id, tipo_veiculo, embarque, destino, status, preco_acordado, codigo_inicio, avaliacao_nota, created_at"
       )
-      .or(`passageiro_id.eq.${user.id},motorista_id.eq.${user.id}`)
       .order("created_at", { ascending: false })
       .limit(20);
 
+    if (rideIdsPropostos.length > 0) {
+      query = query.or(
+        `passageiro_id.eq.${user.id},motorista_id.eq.${user.id},id.in.(${rideIdsPropostos.join(",")})`
+      );
+    } else {
+      query = query.or(`passageiro_id.eq.${user.id},motorista_id.eq.${user.id}`);
+    }
+
+    const { data } = await query;
     setRides((data as RidePainel[]) || []);
     setLoading(false);
   }, [router]);
@@ -204,68 +236,73 @@ export default function PainelPage() {
               Nenhuma corrida registrada.
             </div>
           ) : (
-            rides.map((r) => (
-              <div
-                key={r.id}
-                className="bg-white rounded-2xl p-4 shadow-sm border border-gray-100 space-y-2"
-              >
-                <div className="flex items-center justify-between">
-                  <span className="inline-flex items-center gap-1.5 text-xs font-extrabold text-[#0F4C5C] bg-[#10B981]/15 px-2.5 py-1 rounded-full">
-                    {r.tipo_veiculo === "CARRO" ? (
-                      <Car className="w-3.5 h-3.5" />
-                    ) : (
-                      <Bike className="w-3.5 h-3.5" />
-                    )}
-                    {r.tipo_veiculo}
-                  </span>
-                  <span className="inline-flex items-center gap-1 text-[11px] font-bold text-[#0F4C5C]">
-                    {r.status === "concluida" ? (
-                      <CheckCircle2 className="w-3.5 h-3.5 text-[#10B981]" />
-                    ) : (
-                      <Clock className="w-3.5 h-3.5 text-[#F97316]" />
-                    )}
-                    {r.status}
-                  </span>
-                </div>
-                <p className="text-xs text-[#111827] font-semibold">
-                  {r.embarque} → {r.destino}
-                </p>
-                <div className="flex items-center justify-between text-[11px] text-gray-500">
-                  <span>
-                    {r.preco_acordado !== null
-                      ? `R$ ${Number(r.preco_acordado).toFixed(2)}`
-                      : "Aguardando valor"}
-                  </span>
-                  {r.codigo_inicio && <span>Código: {r.codigo_inicio}</span>}
-                </div>
-
-                {r.status === "concluida" && (
-                  <div className="pt-2 border-t border-gray-100 flex items-center justify-between">
-                    <span className="text-[11px] font-semibold text-gray-600">
-                      {r.avaliacao_nota ? `Nota: ${r.avaliacao_nota}/5` : "Avaliar corrida:"}
+            rides.map((r) => {
+              const proposta = propostasPorRide[r.id];
+              return (
+                <div
+                  key={r.id}
+                  className="bg-white rounded-2xl p-4 shadow-sm border border-gray-100 space-y-2"
+                >
+                  <div className="flex items-center justify-between">
+                    <span className="inline-flex items-center gap-1.5 text-xs font-extrabold text-[#0F4C5C] bg-[#10B981]/15 px-2.5 py-1 rounded-full">
+                      {r.tipo_veiculo === "CARRO" ? (
+                        <Car className="w-3.5 h-3.5" />
+                      ) : (
+                        <Bike className="w-3.5 h-3.5" />
+                      )}
+                      {r.tipo_veiculo}
                     </span>
-                    <div className="flex items-center gap-1">
-                      {[1, 2, 3, 4, 5].map((nota) => (
-                        <button
-                          key={nota}
-                          type="button"
-                          disabled={avaliandoId === r.id}
-                          onClick={() => avaliarCorrida(r.id, nota)}
-                          className={`p-1 rounded transition ${
-                            (r.avaliacao_nota || 0) >= nota
-                              ? "text-amber-500"
-                              : "text-gray-300 hover:text-amber-400"
-                          }`}
-                          aria-label={`Avaliar ${nota} estrelas`}
-                        >
-                          <Star className="w-4 h-4 fill-current" />
-                        </button>
-                      ))}
-                    </div>
+                    <span className="inline-flex items-center gap-1 text-[11px] font-bold text-[#0F4C5C]">
+                      {r.status === "concluida" ? (
+                        <CheckCircle2 className="w-3.5 h-3.5 text-[#10B981]" />
+                      ) : (
+                        <Clock className="w-3.5 h-3.5 text-[#F97316]" />
+                      )}
+                      {r.status}
+                    </span>
                   </div>
-                )}
-              </div>
-            ))
+                  <p className="text-xs text-[#111827] font-semibold">
+                    {r.embarque} → {r.destino}
+                  </p>
+                  <div className="flex items-center justify-between text-[11px] text-gray-500">
+                    <span>
+                      {r.preco_acordado !== null
+                        ? `Acordado: R$ ${Number(r.preco_acordado).toFixed(2)}`
+                        : proposta
+                        ? `Proposta: R$ ${proposta.valor.toFixed(2)} (${proposta.status})`
+                        : "Aguardando valor"}
+                    </span>
+                    {r.codigo_inicio && <span>Código: {r.codigo_inicio}</span>}
+                  </div>
+
+                  {r.status === "concluida" && (
+                    <div className="pt-2 border-t border-gray-100 flex items-center justify-between">
+                      <span className="text-[11px] font-semibold text-gray-600">
+                        {r.avaliacao_nota ? `Nota: ${r.avaliacao_nota}/5` : "Avaliar corrida:"}
+                      </span>
+                      <div className="flex items-center gap-1">
+                        {[1, 2, 3, 4, 5].map((nota) => (
+                          <button
+                            key={nota}
+                            type="button"
+                            disabled={avaliandoId === r.id}
+                            onClick={() => avaliarCorrida(r.id, nota)}
+                            className={`p-1 rounded transition ${
+                              (r.avaliacao_nota || 0) >= nota
+                                ? "text-amber-500"
+                                : "text-gray-300 hover:text-amber-400"
+                            }`}
+                            aria-label={`Avaliar ${nota} estrelas`}
+                          >
+                            <Star className="w-4 h-4 fill-current" />
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              );
+            })
           )}
         </section>
       </main>
