@@ -3,7 +3,7 @@
 import { useEffect, useState, useCallback } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, Car, Bike, CheckCircle2, Clock, Wallet, LogOut } from "lucide-react";
+import { ArrowLeft, Car, Bike, CheckCircle2, Clock, Wallet, LogOut, ShieldCheck } from "lucide-react";
 import { createClient } from "@/lib/supabase";
 
 interface RidePainel {
@@ -21,8 +21,11 @@ export default function PainelPage() {
   const router = useRouter();
   const [rides, setRides] = useState<RidePainel[]>([]);
   const [loading, setLoading] = useState(true);
+  const [userId, setUserId] = useState<string | null>(null);
   const [role, setRole] = useState<string>("");
   const [statusAssinatura, setStatusAssinatura] = useState<string>("");
+  const [salvandoAssinatura, setSalvandoAssinatura] = useState(false);
+  const [aviso, setAviso] = useState("");
 
   const carregar = useCallback(async () => {
     const supabase = createClient();
@@ -31,6 +34,7 @@ export default function PainelPage() {
       router.push("/login");
       return;
     }
+    setUserId(user.id);
 
     const { data: profile } = await supabase
       .from("profiles")
@@ -57,6 +61,30 @@ export default function PainelPage() {
   useEffect(() => {
     carregar();
   }, [carregar]);
+
+  async function alternarAssinatura() {
+    if (!userId) return;
+    setAviso("");
+    setSalvandoAssinatura(true);
+    try {
+      const supabase = createClient();
+      const novoStatus = statusAssinatura === "ativa" ? "pendente" : "ativa";
+      const { error } = await supabase
+        .from("profiles")
+        .update({ role: "motorista", status_assinatura: novoStatus })
+        .eq("id", userId);
+
+      if (error) {
+        setAviso(error.message);
+        return;
+      }
+      setRole("motorista");
+      setStatusAssinatura(novoStatus);
+      setAviso(`Assinatura atualizada para: ${novoStatus}.`);
+    } finally {
+      setSalvandoAssinatura(false);
+    }
+  }
 
   async function sair() {
     const supabase = createClient();
@@ -103,6 +131,22 @@ export default function PainelPage() {
             </span>
             <span className="text-sm font-extrabold">R$ {totalConcluidas.toFixed(2)}</span>
           </div>
+
+          <button
+            type="button"
+            disabled={salvandoAssinatura}
+            onClick={alternarAssinatura}
+            className="mt-3 w-full inline-flex items-center justify-center gap-2 bg-white text-[#0F4C5C] font-bold text-xs py-2.5 rounded-xl hover:bg-gray-50 transition disabled:opacity-60"
+          >
+            <ShieldCheck className="w-4 h-4 text-[#10B981]" />
+            {salvandoAssinatura
+              ? "Atualizando..."
+              : statusAssinatura === "ativa"
+              ? "Pausar assinatura de motorista"
+              : "Ativar assinatura de motorista"}
+          </button>
+
+          {aviso && <p className="text-[11px] text-emerald-200 mt-2">{aviso}</p>}
         </header>
 
         <section className="px-4 -mt-4 space-y-3">
