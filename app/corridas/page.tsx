@@ -1,0 +1,173 @@
+"use client";
+
+import { useEffect, useState, useCallback } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { ArrowLeft, Bike, Car, MapPin, Navigation, Send, CheckCircle2, AlertCircle } from "lucide-react";
+import { createClient } from "@/lib/supabase";
+
+interface RideRow {
+  id: string;
+  passageiro_id: string;
+  tipo_veiculo: string;
+  embarque: string;
+  destino: string;
+  status: string;
+  preco_acordado: number | null;
+  created_at: string;
+}
+
+export default function CorridasPage() {
+  const router = useRouter();
+  const [rides, setRides] = useState<RideRow[]>([]);
+  const [userId, setUserId] = useState<string | null>(null);
+  const [valores, setValores] = useState<Record<string, string>>({});
+  const [loading, setLoading] = useState(true);
+  const [enviandoId, setEnviandoId] = useState<string | null>(null);
+  const [mensagem, setMensagem] = useState("");
+  const [erro, setErro] = useState("");
+
+  const carregarCorridas = useCallback(async () => {
+    setErro("");
+    try {
+      const supabase = createClient();
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) {
+        router.push("/login");
+        return;
+      }
+      setUserId(user.id);
+
+      const { data, error } = await supabase
+        .from("rides")
+        .select("id, passageiro_id, tipo_veiculo, embarque, destino, status, preco_acordado, created_at")
+        .in("status", ["aguardando_propostas", "em_negociacao"])
+        .order("created_at", { ascending: false });
+
+      if (error) {
+        setErro(error.message);
+        return;
+      }
+      setRides(data || []);
+    } catch (err: unknown) {
+      setErro(err instanceof Error ? err.message : "Erro ao carregar corridas.");
+    } finally {
+      setLoading(false);
+    }
+  }, [router]);
+
+  useEffect(() => {
+    carregarCorridas();
+  }, [carregarCorridas]);
+
+  async function enviarProposta(rideId: string) {
+    setErro("");
+    setMensagem("");
+    if (!userId) {
+      router.push("/login");
+      return;
+    }
+
+    const bruto = (valores[rideId] || "").replace(",", ".").trim();
+    const valorNum = Number(bruto);
+    if (!bruto || Number.isNaN(valorNum) || valorNum <= 0) {
+      setErro("Informe um valor valido para a proposta.");
+      return;
+    }
+
+    setEnviandoId(rideId);
+    try {
+      const supabase = createClient();
+      const { error } = await supabase.from("ride_proposals").insert({
+        ride_id: rideId,
+        driver_id: userId,
+        valor: valorNum,
+        status: "pendente",
+      });
+
+      if (error) {
+        setErro(error.message);
+        return;
+      }
+
+      await supabase.from("rides").update({ status: "em_negociacao" }).eq("id", rideId);
+      setMensagem("Proposta enviada com sucesso.");
+      setValores((prev) => ({ ...prev, [rideId]: "" }));
+      await carregarCorridas();
+    } catch (err: unknown) {
+      setErro(err instanceof Error ? err.message : "Erro ao enviar proposta.");
+    } finally {
+      setEnviandoId(null);
+    }
+  }
+
+  return (
+    <div className="min-h-screen bg-[#F3F6F8] pb-12 flex justify-center">
+      <main className="w-full max-w-md min-h-screen bg-[#F3F6F8]">
+        <header className="bg-gradient-to-br from-[#0F4C5C] to-[#16697A] px-5 pt-6 pb-8 rounded-b-3xl text-white shadow-md">
+          <Link href="/painel" className="inline-flex items-center gap-1.5 text-xs font-semibold text-white/90 hover:text-white mb-3">
+            <ArrowLeft className="w-4 h-4" /> Voltar ao painel
+          </Link>
+          <h1 className="text-xl font-extrabold">Fila de Corridas</h1>
+          <p className="text-xs text-white/80 mt-1">Envie sua proposta para corridas abertas no MOB&apos;YAUH.</p>
+        </header>
+
+        <section className="px-4 -mt-4 space-y-3">
+          {erro && (
+            <div className="flex items-start gap-2 bg-red-50 border border-red-200 text-red-700 text-xs p-3 rounded-xl">
+              <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+              <span>{erro}</span>
+            </div>
+          )}
+          {mensagem && (
+            <div className="flex items-start gap-2 bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs p-3 rounded-xl">
+              <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5" />
+              <span>{mensagem}</span>
+            </div>
+          )}
+          {loading ? (
+            <div className="bg-white rounded-2xl p-5 text-center text-xs text-gray-500 shadow-sm">Carregando corridas...</div>
+          ) : rides.length === 0 ? (
+            <div className="bg-white rounded-2xl p-5 text-center text-xs text-gray-500 shadow-sm">Nenhuma corrida aberta no momento.</div>
+          ) : (
+            rides.map((ride) => (
+              <div key={ride.id} className="bg-white rounded-2xl p-4 shadow-sm border border-gray-100 space-y-3">
+                <div className="flex items-center justify-between">
+                  <span className="inline-flex items-center gap-1.5 text-xs font-extrabold text-[#0F4C5C] bg-[#10B981]/15 px-2.5 py-1 rounded-full">
+                    {ride.tipo_veiculo === "CARRO" ? <Car className="w-3.5 h-3.5" /> : <Bike className="w-3.5 h-3.5" />}
+                    {ride.tipo_veiculo}
+                  </span>
+                  <span className="text-[11px] font-semibold text-gray-500">{ride.status}</span>
+                </div>
+                <div className="space-y-1.5 text-xs text-[#111827]">
+                  <p className="flex items-center gap-1.5"><MapPin className="w-4 h-4 text-[#10B981] shrink-0" /><span>{ride.embarque}</span></p>
+                  <p className="flex items-center gap-1.5"><Navigation className="w-4 h-4 text-[#0F4C5C] shrink-0" /><span>{ride.destino}</span></p>
+                </div>
+                <div className="flex gap-2 pt-1">
+                  <input
+                    type="number"
+                    step="0.50"
+                    min="1"
+                    value={valores[ride.id] || ""}
+                    onChange={(e) => setValores((prev) => ({ ...prev, [ride.id]: e.target.value }))}
+                    placeholder="Valor R$"
+                    className="w-28 bg-[#F3F6F8] border border-gray-200 rounded-xl px-3 py-2 text-xs outline-none focus:border-[#10B981]"
+                  />
+                  <button
+                    type="button"
+                    disabled={enviandoId === ride.id}
+                    onClick={() => enviarProposta(ride.id)}
+                    className="flex-1 inline-flex items-center justify-center gap-1.5 bg-[#0F4C5C] text-white font-bold text-xs py-2.5 rounded-xl hover:bg-[#0B3A46] transition disabled:opacity-60"
+                  >
+                    <Send className="w-3.5 h-3.5" />
+                    {enviandoId === ride.id ? "Enviando..." : "Enviar proposta"}
+                  </button>
+                </div>
+              </div>
+            ))
+          )}
+        </section>
+      </main>
+    </div>
+  );
+}
