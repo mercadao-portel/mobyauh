@@ -110,6 +110,17 @@ export default function CorridasPage() {
 
   useEffect(() => {
     carregarCorridas();
+    const intervalo = setInterval(() => {
+      carregarCorridas();
+    }, 4000);
+    const aoFocar = () => carregarCorridas();
+    window.addEventListener("focus", aoFocar);
+    document.addEventListener("visibilitychange", aoFocar);
+    return () => {
+      clearInterval(intervalo);
+      window.removeEventListener("focus", aoFocar);
+      document.removeEventListener("visibilitychange", aoFocar);
+    };
   }, [carregarCorridas]);
 
   useEffect(() => {
