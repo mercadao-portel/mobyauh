@@ -1,7 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   Bike,
   Car,
@@ -14,12 +15,119 @@ import {
   Store,
   ShieldCheck,
   User,
+  CheckCircle2,
+  AlertCircle,
 } from "lucide-react";
+import { createClient } from "@/lib/supabase";
+
+interface RideCriada {
+  id: string;
+  tipo_veiculo: string;
+  embarque: string;
+  destino: string;
+  status: string;
+}
 
 export default function HomePage() {
+  const router = useRouter();
   const [embarque, setEmbarque] = useState("");
   const [destino, setDestino] = useState("");
   const [tipoVeiculo, setTipoVeiculo] = useState<"MOTO" | "CARRO">("MOTO");
+  const [nomeUsuario, setNomeUsuario] = useState<string | null>(null);
+  const [enviando, setEnviando] = useState(false);
+  const [erro, setErro] = useState("");
+  const [rideCriada, setRideCriada] = useState<RideCriada | null>(null);
+
+  useEffect(() => {
+    let ativo = true;
+
+    async function carregarUsuario() {
+      try {
+        const supabase = createClient();
+        const {
+          data: { user },
+        } = await supabase.auth.getUser();
+
+        if (!user || !ativo) return;
+
+        const { data: profile } = await supabase
+          .from("profiles")
+          .select("nome_completo")
+          .eq("id", user.id)
+          .maybeSingle();
+
+        if (!ativo) return;
+
+        const nome =
+          profile?.nome_completo?.trim() ||
+          user.email?.split("@")[0] ||
+          "passageiro";
+        setNomeUsuario(nome.split(" ")[0]);
+      } catch {
+        // Mantem saudacao padrao se nao houver sessao
+      }
+    }
+
+    carregarUsuario();
+    return () => {
+      ativo = false;
+    };
+  }, []);
+
+  async function handleSolicitarCorrida() {
+    setErro("");
+    setRideCriada(null);
+
+    const origemLimpa = embarque.trim();
+    const destinoLimpo = destino.trim();
+
+    if (!origemLimpa || !destinoLimpo) {
+      setErro("Preencha o local de embarque e o destino.");
+      return;
+    }
+
+    setEnviando(true);
+
+    try {
+      const supabase = createClient();
+      const {
+        data: { user },
+        error: userError,
+      } = await supabase.auth.getUser();
+
+      if (userError || !user) {
+        router.push("/login");
+        return;
+      }
+
+      const { data, error } = await supabase
+        .from("rides")
+        .insert({
+          passageiro_id: user.id,
+          tipo_veiculo: tipoVeiculo,
+          embarque: origemLimpa,
+          destino: destinoLimpo,
+          status: "aguardando_propostas",
+        })
+        .select("id, tipo_veiculo, embarque, destino, status")
+        .single();
+
+      if (error) {
+        setErro(error.message);
+        return;
+      }
+
+      setRideCriada(data);
+      setEmbarque("");
+      setDestino("");
+    } catch (err: unknown) {
+      setErro(
+        err instanceof Error ? err.message : "Erro ao solicitar a corrida."
+      );
+    } finally {
+      setEnviando(false);
+    }
+  }
 
   return (
     <div className="min-h-screen bg-[#F3F6F8] pb-28 flex justify-center">
@@ -34,7 +142,9 @@ export default function HomePage() {
               </div>
               <div>
                 <p className="text-xs font-semibold text-white/80">MOB&apos;YAUH</p>
-                <h1 className="text-xl font-bold text-white">Olá, passageiro!</h1>
+                <h1 className="text-xl font-bold text-white">
+                  {nomeUsuario ? `Olá, ${nomeUsuario}!` : "Olá, passageiro!"}
+                </h1>
               </div>
             </div>
             <Link
@@ -108,12 +218,36 @@ export default function HomePage() {
               </button>
             </div>
 
-            <Link
-              href="/cadastro"
-              className="block text-center w-full bg-[#0F4C5C] text-white font-bold py-3 rounded-xl hover:bg-[#0B3A46] transition text-sm shadow-sm"
+            <button
+              type="button"
+              onClick={handleSolicitarCorrida}
+              disabled={enviando}
+              className="block text-center w-full bg-[#0F4C5C] text-white font-bold py-3 rounded-xl hover:bg-[#0B3A46] transition text-sm shadow-sm disabled:opacity-60"
             >
-              SOLICITAR {tipoVeiculo}
-            </Link>
+              {enviando ? "SOLICITANDO..." : `SOLICITAR ${tipoVeiculo}`}
+            </button>
+
+            {erro && (
+              <div className="flex items-start gap-2 bg-red-50 border border-red-200 text-red-700 text-xs p-3 rounded-xl">
+                <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+                <span>{erro}</span>
+              </div>
+            )}
+
+            {rideCriada && (
+              <div className="flex items-start gap-2 bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs p-3 rounded-xl">
+                <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5" />
+                <div className="space-y-0.5">
+                  <p className="font-bold">Corrida solicitada ({rideCriada.tipo_veiculo})!</p>
+                  <p>
+                    {rideCriada.embarque} → {rideCriada.destino}
+                  </p>
+                  <p className="text-[11px] text-emerald-700">
+                    Status: {rideCriada.status} · ID: {rideCriada.id.slice(0, 8)}
+                  </p>
+                </div>
+              </div>
+            )}
           </div>
         </section>
 
