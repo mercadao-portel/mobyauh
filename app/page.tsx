@@ -26,6 +26,8 @@ interface RideCriada {
   embarque: string;
   destino: string;
   status: string;
+  codigo_inicio: string | null;
+  preco_acordado: number | null;
 }
 
 interface PropostaRow {
@@ -59,6 +61,29 @@ export default function HomePage() {
     setPropostas(data || []);
   }, []);
 
+  const carregarRideAtiva = useCallback(
+    async (userId: string) => {
+      const supabase = createClient();
+      const { data: rideAtiva } = await supabase
+        .from("rides")
+        .select("id, tipo_veiculo, embarque, destino, status, codigo_inicio, preco_acordado")
+        .eq("passageiro_id", userId)
+        .in("status", ["aguardando_propostas", "em_negociacao", "aceita", "em_andamento"])
+        .order("created_at", { ascending: false })
+        .limit(1)
+        .maybeSingle();
+
+      if (rideAtiva) {
+        setRideCriada(rideAtiva);
+        await carregarPropostas(rideAtiva.id);
+      } else {
+        setRideCriada(null);
+        setPropostas([]);
+      }
+    },
+    [carregarPropostas]
+  );
+
   useEffect(() => {
     let ativo = true;
 
@@ -85,19 +110,7 @@ export default function HomePage() {
           "passageiro";
         setNomeUsuario(nome.split(" ")[0]);
 
-        const { data: rideAtiva } = await supabase
-          .from("rides")
-          .select("id, tipo_veiculo, embarque, destino, status")
-          .eq("passageiro_id", user.id)
-          .in("status", ["aguardando_propostas", "em_negociacao", "aceita"])
-          .order("created_at", { ascending: false })
-          .limit(1)
-          .maybeSingle();
-
-        if (rideAtiva && ativo) {
-          setRideCriada(rideAtiva);
-          await carregarPropostas(rideAtiva.id);
-        }
+        await carregarRideAtiva(user.id);
       } catch {
         // Mantem saudacao padrao se nao houver sessao
       }
@@ -107,14 +120,14 @@ export default function HomePage() {
     return () => {
       ativo = false;
     };
-  }, [carregarPropostas]);
+  }, [carregarRideAtiva]);
 
   useEffect(() => {
     if (!rideCriada?.id) return;
 
     const supabase = createClient();
     const canal = supabase
-      .channel(`proposals-${rideCriada.id}`)
+      .channel(`ride-sync-${rideCriada.id}`)
       .on(
         "postgres_changes",
         {
@@ -125,6 +138,24 @@ export default function HomePage() {
         },
         () => {
           carregarPropostas(rideCriada.id);
+        }
+      )
+      .on(
+        "postgres_changes",
+        {
+          event: "UPDATE",
+          schema: "public",
+          table: "rides",
+          filter: `id=eq.${rideCriada.id}`,
+        },
+        (payload) => {
+          const nova = payload.new as RideCriada;
+          if (nova.status === "concluida") {
+            setRideCriada(null);
+            setPropostas([]);
+          } else {
+            setRideCriada(nova);
+          }
         }
       )
       .subscribe();
@@ -170,7 +201,7 @@ export default function HomePage() {
           destino: destinoLimpo,
           status: "aguardando_propostas",
         })
-        .select("id, tipo_veiculo, embarque, destino, status")
+        .select("id, tipo_veiculo, embarque, destino, status, codigo_inicio, preco_acordado")
         .single();
 
       if (error) {
@@ -198,6 +229,7 @@ export default function HomePage() {
 
     try {
       const supabase = createClient();
+      const codigoInicio = String(Math.floor(1000 + Math.random() * 9000));
 
       const { error: propErr } = await supabase
         .from("ride_proposals")
@@ -209,21 +241,24 @@ export default function HomePage() {
         return;
       }
 
-      const { error: rideErr } = await supabase
+      const { data: rideAtualizada, error: rideErr } = await supabase
         .from("rides")
         .update({
           motorista_id: proposta.driver_id,
           preco_acordado: proposta.valor,
+          codigo_inicio: codigoInicio,
           status: "aceita",
         })
-        .eq("id", rideCriada.id);
+        .eq("id", rideCriada.id)
+        .select("id, tipo_veiculo, embarque, destino, status, codigo_inicio, preco_acordado")
+        .single();
 
       if (rideErr) {
         setErro(rideErr.message);
         return;
       }
 
-      setRideCriada({ ...rideCriada, status: "aceita" });
+      setRideCriada(rideAtualizada);
       await carregarPropostas(rideCriada.id);
     } catch (err: unknown) {
       setErro(err instanceof Error ? err.message : "Erro ao aceitar proposta.");
@@ -343,6 +378,14 @@ export default function HomePage() {
                     <p className="text-[11px] text-emerald-700">
                       Status: {rideCriada.status} · ID: {rideCriada.id.slice(0, 8)}
                     </p>
+                    {rideCriada.codigo_inicio && (
+                      <p className="text-xs font-extrabold text-[#0F4C5C] pt-1">
+                        Código de início: {rideCriada.codigo_inicio}
+                        {rideCriada.preco_acordado !== null
+                          ? ` · Acordado: R$ ${Number(rideCriada.preco_acordado).toFixed(2)}`
+                          : ""}
+                      </p>
+                    )}
                   </div>
                 </div>
 
@@ -357,16 +400,18 @@ export default function HomePage() {
                         <span className="font-bold text-[#0F4C5C]">
                           R$ {Number(p.valor).toFixed(2)} · {p.status}
                         </span>
-                        {rideCriada.status !== "aceita" && p.status === "pendente" && (
-                          <button
-                            type="button"
-                            disabled={aceitandoId === p.id}
-                            onClick={() => aceitarProposta(p)}
-                            className="bg-[#10B981] text-white font-bold text-[11px] px-3 py-1 rounded-lg hover:bg-[#059669] disabled:opacity-60"
-                          >
-                            {aceitandoId === p.id ? "Aceitando..." : "Aceitar"}
-                          </button>
-                        )}
+                        {rideCriada.status !== "aceita" &&
+                          rideCriada.status !== "em_andamento" &&
+                          p.status === "pendente" && (
+                            <button
+                              type="button"
+                              disabled={aceitandoId === p.id}
+                              onClick={() => aceitarProposta(p)}
+                              className="bg-[#10B981] text-white font-bold text-[11px] px-3 py-1 rounded-lg hover:bg-[#059669] disabled:opacity-60"
+                            >
+                              {aceitandoId === p.id ? "Aceitando..." : "Aceitar"}
+                            </button>
+                          )}
                       </div>
                     ))}
                   </div>

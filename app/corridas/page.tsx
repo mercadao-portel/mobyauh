@@ -3,16 +3,29 @@
 import { useEffect, useState, useCallback } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, Bike, Car, MapPin, Navigation, Send, CheckCircle2, AlertCircle } from "lucide-react";
+import {
+  ArrowLeft,
+  Bike,
+  Car,
+  MapPin,
+  Navigation,
+  Send,
+  Play,
+  Flag,
+  CheckCircle2,
+  AlertCircle,
+} from "lucide-react";
 import { createClient } from "@/lib/supabase";
 
 interface RideRow {
   id: string;
   passageiro_id: string;
+  motorista_id: string | null;
   tipo_veiculo: string;
   embarque: string;
   destino: string;
   status: string;
+  codigo_inicio: string | null;
   preco_acordado: number | null;
   created_at: string;
 }
@@ -22,8 +35,9 @@ export default function CorridasPage() {
   const [rides, setRides] = useState<RideRow[]>([]);
   const [userId, setUserId] = useState<string | null>(null);
   const [valores, setValores] = useState<Record<string, string>>({});
+  const [codigos, setCodigos] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(true);
-  const [enviandoId, setEnviandoId] = useState<string | null>(null);
+  const [acaoId, setAcaoId] = useState<string | null>(null);
   const [mensagem, setMensagem] = useState("");
   const [erro, setErro] = useState("");
 
@@ -31,7 +45,9 @@ export default function CorridasPage() {
     setErro("");
     try {
       const supabase = createClient();
-      const { data: { user } } = await supabase.auth.getUser();
+      const {
+        data: { user },
+      } = await supabase.auth.getUser();
       if (!user) {
         router.push("/login");
         return;
@@ -40,8 +56,10 @@ export default function CorridasPage() {
 
       const { data, error } = await supabase
         .from("rides")
-        .select("id, passageiro_id, tipo_veiculo, embarque, destino, status, preco_acordado, created_at")
-        .in("status", ["aguardando_propostas", "em_negociacao"])
+        .select(
+          "id, passageiro_id, motorista_id, tipo_veiculo, embarque, destino, status, codigo_inicio, preco_acordado, created_at"
+        )
+        .in("status", ["aguardando_propostas", "em_negociacao", "aceita", "em_andamento"])
         .order("created_at", { ascending: false });
 
       if (error) {
@@ -75,7 +93,7 @@ export default function CorridasPage() {
       return;
     }
 
-    setEnviandoId(rideId);
+    setAcaoId(rideId);
     try {
       const supabase = createClient();
       const { error } = await supabase.from("ride_proposals").insert({
@@ -97,7 +115,63 @@ export default function CorridasPage() {
     } catch (err: unknown) {
       setErro(err instanceof Error ? err.message : "Erro ao enviar proposta.");
     } finally {
-      setEnviandoId(null);
+      setAcaoId(null);
+    }
+  }
+
+  async function iniciarCorrida(ride: RideRow) {
+    setErro("");
+    setMensagem("");
+    const digitado = (codigos[ride.id] || "").trim();
+    if (!ride.codigo_inicio || digitado !== ride.codigo_inicio.trim()) {
+      setErro("Codigo de inicio invalido.");
+      return;
+    }
+
+    setAcaoId(ride.id);
+    try {
+      const supabase = createClient();
+      const { error } = await supabase
+        .from("rides")
+        .update({ status: "em_andamento" })
+        .eq("id", ride.id);
+
+      if (error) {
+        setErro(error.message);
+        return;
+      }
+
+      setMensagem("Corrida iniciada.");
+      await carregarCorridas();
+    } catch (err: unknown) {
+      setErro(err instanceof Error ? err.message : "Erro ao iniciar corrida.");
+    } finally {
+      setAcaoId(null);
+    }
+  }
+
+  async function concluirCorrida(rideId: string) {
+    setErro("");
+    setMensagem("");
+    setAcaoId(rideId);
+    try {
+      const supabase = createClient();
+      const { error } = await supabase
+        .from("rides")
+        .update({ status: "concluida" })
+        .eq("id", rideId);
+
+      if (error) {
+        setErro(error.message);
+        return;
+      }
+
+      setMensagem("Corrida concluida.");
+      await carregarCorridas();
+    } catch (err: unknown) {
+      setErro(err instanceof Error ? err.message : "Erro ao concluir corrida.");
+    } finally {
+      setAcaoId(null);
     }
   }
 
@@ -105,11 +179,16 @@ export default function CorridasPage() {
     <div className="min-h-screen bg-[#F3F6F8] pb-12 flex justify-center">
       <main className="w-full max-w-md min-h-screen bg-[#F3F6F8]">
         <header className="bg-gradient-to-br from-[#0F4C5C] to-[#16697A] px-5 pt-6 pb-8 rounded-b-3xl text-white shadow-md">
-          <Link href="/painel" className="inline-flex items-center gap-1.5 text-xs font-semibold text-white/90 hover:text-white mb-3">
+          <Link
+            href="/painel"
+            className="inline-flex items-center gap-1.5 text-xs font-semibold text-white/90 hover:text-white mb-3"
+          >
             <ArrowLeft className="w-4 h-4" /> Voltar ao painel
           </Link>
           <h1 className="text-xl font-extrabold">Fila de Corridas</h1>
-          <p className="text-xs text-white/80 mt-1">Envie sua proposta para corridas abertas no MOB&apos;YAUH.</p>
+          <p className="text-xs text-white/80 mt-1">
+            Envie propostas, valide o codigo e conclua corridas.
+          </p>
         </header>
 
         <section className="px-4 -mt-4 space-y-3">
@@ -126,43 +205,110 @@ export default function CorridasPage() {
             </div>
           )}
           {loading ? (
-            <div className="bg-white rounded-2xl p-5 text-center text-xs text-gray-500 shadow-sm">Carregando corridas...</div>
+            <div className="bg-white rounded-2xl p-5 text-center text-xs text-gray-500 shadow-sm">
+              Carregando corridas...
+            </div>
           ) : rides.length === 0 ? (
-            <div className="bg-white rounded-2xl p-5 text-center text-xs text-gray-500 shadow-sm">Nenhuma corrida aberta no momento.</div>
+            <div className="bg-white rounded-2xl p-5 text-center text-xs text-gray-500 shadow-sm">
+              Nenhuma corrida ativa no momento.
+            </div>
           ) : (
             rides.map((ride) => (
-              <div key={ride.id} className="bg-white rounded-2xl p-4 shadow-sm border border-gray-100 space-y-3">
+              <div
+                key={ride.id}
+                className="bg-white rounded-2xl p-4 shadow-sm border border-gray-100 space-y-3"
+              >
                 <div className="flex items-center justify-between">
                   <span className="inline-flex items-center gap-1.5 text-xs font-extrabold text-[#0F4C5C] bg-[#10B981]/15 px-2.5 py-1 rounded-full">
-                    {ride.tipo_veiculo === "CARRO" ? <Car className="w-3.5 h-3.5" /> : <Bike className="w-3.5 h-3.5" />}
+                    {ride.tipo_veiculo === "CARRO" ? (
+                      <Car className="w-3.5 h-3.5" />
+                    ) : (
+                      <Bike className="w-3.5 h-3.5" />
+                    )}
                     {ride.tipo_veiculo}
                   </span>
-                  <span className="text-[11px] font-semibold text-gray-500">{ride.status}</span>
+                  <span className="text-[11px] font-semibold text-gray-500">
+                    {ride.status}
+                  </span>
                 </div>
+
                 <div className="space-y-1.5 text-xs text-[#111827]">
-                  <p className="flex items-center gap-1.5"><MapPin className="w-4 h-4 text-[#10B981] shrink-0" /><span>{ride.embarque}</span></p>
-                  <p className="flex items-center gap-1.5"><Navigation className="w-4 h-4 text-[#0F4C5C] shrink-0" /><span>{ride.destino}</span></p>
+                  <p className="flex items-center gap-1.5">
+                    <MapPin className="w-4 h-4 text-[#10B981] shrink-0" />
+                    <span>{ride.embarque}</span>
+                  </p>
+                  <p className="flex items-center gap-1.5">
+                    <Navigation className="w-4 h-4 text-[#0F4C5C] shrink-0" />
+                    <span>{ride.destino}</span>
+                  </p>
+                  {ride.preco_acordado !== null && (
+                    <p className="font-bold text-[#0F4C5C]">
+                      Acordado: R$ {Number(ride.preco_acordado).toFixed(2)}
+                    </p>
+                  )}
                 </div>
-                <div className="flex gap-2 pt-1">
-                  <input
-                    type="number"
-                    step="0.50"
-                    min="1"
-                    value={valores[ride.id] || ""}
-                    onChange={(e) => setValores((prev) => ({ ...prev, [ride.id]: e.target.value }))}
-                    placeholder="Valor R$"
-                    className="w-28 bg-[#F3F6F8] border border-gray-200 rounded-xl px-3 py-2 text-xs outline-none focus:border-[#10B981]"
-                  />
+
+                {(ride.status === "aguardando_propostas" ||
+                  ride.status === "em_negociacao") && (
+                  <div className="flex gap-2 pt-1">
+                    <input
+                      type="number"
+                      step="0.50"
+                      min="1"
+                      value={valores[ride.id] || ""}
+                      onChange={(e) =>
+                        setValores((prev) => ({ ...prev, [ride.id]: e.target.value }))
+                      }
+                      placeholder="Valor R$"
+                      className="w-28 bg-[#F3F6F8] border border-gray-200 rounded-xl px-3 py-2 text-xs outline-none focus:border-[#10B981]"
+                    />
+                    <button
+                      type="button"
+                      disabled={acaoId === ride.id}
+                      onClick={() => enviarProposta(ride.id)}
+                      className="flex-1 inline-flex items-center justify-center gap-1.5 bg-[#0F4C5C] text-white font-bold text-xs py-2.5 rounded-xl hover:bg-[#0B3A46] transition disabled:opacity-60"
+                    >
+                      <Send className="w-3.5 h-3.5" />
+                      {acaoId === ride.id ? "Enviando..." : "Enviar proposta"}
+                    </button>
+                  </div>
+                )}
+
+                {ride.status === "aceita" && ride.motorista_id === userId && (
+                  <div className="flex gap-2 pt-1">
+                    <input
+                      type="text"
+                      maxLength={4}
+                      value={codigos[ride.id] || ""}
+                      onChange={(e) =>
+                        setCodigos((prev) => ({ ...prev, [ride.id]: e.target.value }))
+                      }
+                      placeholder="Codigo 4 digitos"
+                      className="w-36 bg-[#F3F6F8] border border-gray-200 rounded-xl px-3 py-2 text-xs outline-none focus:border-[#10B981]"
+                    />
+                    <button
+                      type="button"
+                      disabled={acaoId === ride.id}
+                      onClick={() => iniciarCorrida(ride)}
+                      className="flex-1 inline-flex items-center justify-center gap-1.5 bg-[#10B981] text-white font-bold text-xs py-2.5 rounded-xl hover:bg-[#059669] transition disabled:opacity-60"
+                    >
+                      <Play className="w-3.5 h-3.5" />
+                      {acaoId === ride.id ? "Iniciando..." : "Iniciar corrida"}
+                    </button>
+                  </div>
+                )}
+
+                {ride.status === "em_andamento" && ride.motorista_id === userId && (
                   <button
                     type="button"
-                    disabled={enviandoId === ride.id}
-                    onClick={() => enviarProposta(ride.id)}
-                    className="flex-1 inline-flex items-center justify-center gap-1.5 bg-[#0F4C5C] text-white font-bold text-xs py-2.5 rounded-xl hover:bg-[#0B3A46] transition disabled:opacity-60"
+                    disabled={acaoId === ride.id}
+                    onClick={() => concluirCorrida(ride.id)}
+                    className="w-full inline-flex items-center justify-center gap-1.5 bg-[#0F4C5C] text-white font-bold text-xs py-2.5 rounded-xl hover:bg-[#0B3A46] transition disabled:opacity-60"
                   >
-                    <Send className="w-3.5 h-3.5" />
-                    {enviandoId === ride.id ? "Enviando..." : "Enviar proposta"}
+                    <Flag className="w-3.5 h-3.5" />
+                    {acaoId === ride.id ? "Concluindo..." : "Concluir corrida"}
                   </button>
-                </div>
+                )}
               </div>
             ))
           )}
