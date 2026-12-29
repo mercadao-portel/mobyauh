@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { User, Car, Bike, ArrowLeft, CheckCircle2, AlertCircle } from "lucide-react";
-import { createClient } from "@/src/lib/supabase";
+import { createClient } from "@/lib/supabase";
 
 type Plano = {
   tipo_veiculo: "MOTO" | "CARRO";

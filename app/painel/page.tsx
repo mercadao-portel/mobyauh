@@ -14,7 +14,7 @@ import {
   Clock,
   Tag,
 } from "lucide-react";
-import { createClient } from "@/src/lib/supabase";
+import { createClient } from "@/lib/supabase";
 
 type Perfil = {
   id: string;
