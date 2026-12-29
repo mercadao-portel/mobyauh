@@ -33,6 +33,7 @@ interface RideRow {
 export default function CorridasPage() {
   const router = useRouter();
   const [rides, setRides] = useState<RideRow[]>([]);
+  const [filtroVeiculo, setFiltroVeiculo] = useState<"TODOS" | "MOTO" | "CARRO">("TODOS");
   const [userId, setUserId] = useState<string | null>(null);
   const [assinaturaAtiva, setAssinaturaAtiva] = useState<boolean>(true);
   const [valores, setValores] = useState<Record<string, string>>({});
@@ -190,6 +191,11 @@ export default function CorridasPage() {
     }
   }
 
+  const ridesFiltradas =
+    filtroVeiculo === "TODOS"
+      ? rides
+      : rides.filter((r) => r.tipo_veiculo === filtroVeiculo);
+
   return (
     <div className="min-h-screen bg-[#F3F6F8] pb-12 flex justify-center">
       <main className="w-full max-w-md min-h-screen bg-[#F3F6F8]">
@@ -204,6 +210,23 @@ export default function CorridasPage() {
           <p className="text-xs text-white/80 mt-1">
             Envie propostas, valide o codigo e conclua corridas.
           </p>
+
+          <div className="grid grid-cols-3 gap-2 mt-4">
+            {(["TODOS", "MOTO", "CARRO"] as const).map((tipo) => (
+              <button
+                key={tipo}
+                type="button"
+                onClick={() => setFiltroVeiculo(tipo)}
+                className={`py-2 rounded-xl text-xs font-bold transition ${
+                  filtroVeiculo === tipo
+                    ? "bg-[#10B981] text-white shadow"
+                    : "bg-white/15 text-white/90 hover:bg-white/25"
+                }`}
+              >
+                {tipo}
+              </button>
+            ))}
+          </div>
         </header>
 
         <section className="px-4 -mt-4 space-y-3">
@@ -230,12 +253,12 @@ export default function CorridasPage() {
             <div className="bg-white rounded-2xl p-5 text-center text-xs text-gray-500 shadow-sm">
               Carregando corridas...
             </div>
-          ) : rides.length === 0 ? (
+          ) : ridesFiltradas.length === 0 ? (
             <div className="bg-white rounded-2xl p-5 text-center text-xs text-gray-500 shadow-sm">
-              Nenhuma corrida ativa no momento.
+              Nenhuma corrida ativa para este filtro.
             </div>
           ) : (
-            rides.map((ride) => (
+            ridesFiltradas.map((ride) => (
               <div
                 key={ride.id}
                 className="bg-white rounded-2xl p-4 shadow-sm border border-gray-100 space-y-3"
