@@ -410,7 +410,14 @@ export default function HomePage() {
                       {rideCriada.embarque} → {rideCriada.destino}
                     </p>
                     <p className="text-[11px] text-emerald-700">
-                      Status: {rideCriada.status} · ID: {rideCriada.id.slice(0, 8)}
+                      Status: {rideCriada.status === "a_caminho" ? "Motorista a caminho" : rideCriada.status} · ID: {rideCriada.id.slice(0, 8)}
+                    </p>
+                    {rideCriada.status === "a_caminho" && (
+                      <div className="mt-2 rounded-xl bg-orange-50 border border-orange-200 px-3 py-2 text-xs font-bold text-[#EA580C]">
+                        O motorista está a caminho! Ao encontrá-lo, informe o código {rideCriada.codigo_inicio}.
+                      </div>
+                    )}
+                    <p className="hidden">
                     </p>
                     {rideCriada.codigo_inicio && (
                       <p className="text-xs font-extrabold text-[#0F4C5C] pt-1">
