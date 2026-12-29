@@ -72,7 +72,7 @@ export default function CorridasPage() {
         .select(
           "id, passageiro_id, motorista_id, tipo_veiculo, embarque, destino, status, codigo_inicio, preco_acordado, created_at"
         )
-        .in("status", ["aguardando_propostas", "em_negociacao", "aceita", "em_andamento"])
+        .in("status", ["aguardando_propostas", "em_negociacao", "aceita", "a_caminho", "em_andamento"])
         .order("created_at", { ascending: false });
 
       if (error) {
@@ -177,6 +177,36 @@ export default function CorridasPage() {
       await carregarCorridas();
     } catch (err: unknown) {
       setErro(err instanceof Error ? err.message : "Erro ao enviar proposta.");
+    } finally {
+      setAcaoId(null);
+    }
+  }
+
+  function abrirMaps(endereco: string) {
+    const query = encodeURIComponent(endereco);
+    window.open(`https://www.google.com/maps/dir/?api=1&destination=${query}&travelmode=driving`, "_blank", "noopener,noreferrer");
+  }
+
+  async function marcarACaminho(rideId: string) {
+    setErro("");
+    setMensagem("");
+    setAcaoId(rideId);
+    try {
+      const supabase = createClient();
+      const { error } = await supabase
+        .from("rides")
+        .update({ status: "a_caminho" })
+        .eq("id", rideId);
+
+      if (error) {
+        setErro(error.message);
+        return;
+      }
+
+      setMensagem("Status atualizado: você está a caminho do passageiro.");
+      await carregarCorridas();
+    } catch (err: unknown) {
+      setErro(err instanceof Error ? err.message : "Erro ao atualizar status.");
     } finally {
       setAcaoId(null);
     }
@@ -379,26 +409,61 @@ export default function CorridasPage() {
                   )}
 
                   {ride.status === "aceita" && ride.motorista_id === userId && (
-                    <div className="flex gap-2 pt-1">
-                      <input
-                        type="text"
-                        maxLength={4}
-                        value={codigos[ride.id] || ""}
-                        onChange={(e) =>
-                          setCodigos((prev) => ({ ...prev, [ride.id]: e.target.value }))
-                        }
-                        placeholder="Codigo 4 digitos"
-                        className="w-36 bg-[#F3F6F8] border border-gray-200 rounded-xl px-3 py-2 text-xs outline-none focus:border-[#10B981]"
-                      />
+                    <div className="space-y-2 pt-1">
+                      <button
+                        type="button"
+                        onClick={() => abrirMaps(ride.embarque)}
+                        className="w-full inline-flex items-center justify-center gap-1.5 bg-[#0F4C5C] text-white font-bold text-xs py-2.5 rounded-xl hover:bg-[#16697A] transition"
+                      >
+                        <MapPin className="w-3.5 h-3.5" />
+                        Abrir rota até o embarque (Maps)
+                      </button>
                       <button
                         type="button"
                         disabled={acaoId === ride.id}
-                        onClick={() => iniciarCorrida(ride)}
-                        className="flex-1 inline-flex items-center justify-center gap-1.5 bg-[#10B981] text-white font-bold text-xs py-2.5 rounded-xl hover:bg-[#059669] transition disabled:opacity-60"
+                        onClick={() => marcarACaminho(ride.id)}
+                        className="w-full inline-flex items-center justify-center gap-1.5 bg-[#F97316] text-white font-bold text-xs py-2.5 rounded-xl hover:bg-[#EA580C] transition disabled:opacity-60"
                       >
-                        <Play className="w-3.5 h-3.5" />
-                        {acaoId === ride.id ? "Iniciando..." : "Iniciar corrida"}
+                        <Navigation className="w-3.5 h-3.5" />
+                        {acaoId === ride.id ? "Atualizando..." : "A caminho do passageiro"}
                       </button>
+                    </div>
+                  )}
+
+                  {ride.status === "a_caminho" && ride.motorista_id === userId && (
+                    <div className="space-y-2 pt-1">
+                      <button
+                        type="button"
+                        onClick={() => abrirMaps(ride.embarque)}
+                        className="w-full inline-flex items-center justify-center gap-1.5 bg-[#0F4C5C] text-white font-bold text-xs py-2.5 rounded-xl hover:bg-[#16697A] transition"
+                      >
+                        <MapPin className="w-3.5 h-3.5" />
+                        Abrir rota até o embarque (Maps)
+                      </button>
+                      <p className="text-[11px] font-semibold text-[#F97316]">
+                        Você está a caminho. Peça o código ao chegar no passageiro:
+                      </p>
+                      <div className="flex gap-2">
+                        <input
+                          type="text"
+                          maxLength={4}
+                          value={codigos[ride.id] || ""}
+                          onChange={(e) =>
+                            setCodigos((prev) => ({ ...prev, [ride.id]: e.target.value }))
+                          }
+                          placeholder="Codigo 4 digitos"
+                          className="w-36 bg-[#F3F6F8] border border-gray-200 rounded-xl px-3 py-2 text-xs outline-none focus:border-[#10B981]"
+                        />
+                        <button
+                          type="button"
+                          disabled={acaoId === ride.id}
+                          onClick={() => iniciarCorrida(ride)}
+                          className="flex-1 inline-flex items-center justify-center gap-1.5 bg-[#10B981] text-white font-bold text-xs py-2.5 rounded-xl hover:bg-[#059669] transition disabled:opacity-60"
+                        >
+                          <Play className="w-3.5 h-3.5" />
+                          {acaoId === ride.id ? "Iniciando..." : "Iniciar corrida"}
+                        </button>
+                      </div>
                     </div>
                   )}
 
