@@ -1,9 +1,9 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useCallback } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, Car, Bike, CheckCircle2, Clock } from "lucide-react";
+import { ArrowLeft, Car, Bike, CheckCircle2, Clock, Wallet, LogOut } from "lucide-react";
 import { createClient } from "@/lib/supabase";
 
 interface RidePainel {
@@ -21,46 +21,87 @@ export default function PainelPage() {
   const router = useRouter();
   const [rides, setRides] = useState<RidePainel[]>([]);
   const [loading, setLoading] = useState(true);
+  const [role, setRole] = useState<string>("");
+  const [statusAssinatura, setStatusAssinatura] = useState<string>("");
+
+  const carregar = useCallback(async () => {
+    const supabase = createClient();
+    const { data: { user } } = await supabase.auth.getUser();
+    if (!user) {
+      router.push("/login");
+      return;
+    }
+
+    const { data: profile } = await supabase
+      .from("profiles")
+      .select("role, status_assinatura")
+      .eq("id", user.id)
+      .maybeSingle();
+
+    if (profile) {
+      setRole(profile.role || "");
+      setStatusAssinatura(profile.status_assinatura || "");
+    }
+
+    const { data } = await supabase
+      .from("rides")
+      .select("id, tipo_veiculo, embarque, destino, status, preco_acordado, codigo_inicio, created_at")
+      .or(`passageiro_id.eq.${user.id},motorista_id.eq.${user.id}`)
+      .order("created_at", { ascending: false })
+      .limit(20);
+
+    setRides(data || []);
+    setLoading(false);
+  }, [router]);
 
   useEffect(() => {
-    let ativo = true;
-    async function carregar() {
-      const supabase = createClient();
-      const { data: { user } } = await supabase.auth.getUser();
-      if (!user) {
-        router.push("/login");
-        return;
-      }
-      const { data } = await supabase
-        .from("rides")
-        .select("id, tipo_veiculo, embarque, destino, status, preco_acordado, codigo_inicio, created_at")
-        .or(`passageiro_id.eq.${user.id},motorista_id.eq.${user.id}`)
-        .order("created_at", { ascending: false })
-        .limit(20);
-      if (ativo) {
-        setRides(data || []);
-        setLoading(false);
-      }
-    }
     carregar();
-    return () => { ativo = false; };
-  }, [router]);
+  }, [carregar]);
+
+  async function sair() {
+    const supabase = createClient();
+    await supabase.auth.signOut();
+    router.push("/login");
+  }
+
+  const totalConcluidas = rides
+    .filter((r) => r.status === "concluida" && r.preco_acordado !== null)
+    .reduce((acc, r) => acc + Number(r.preco_acordado || 0), 0);
 
   return (
     <div className="min-h-screen bg-[#F3F6F8] pb-12 flex justify-center">
       <main className="w-full max-w-md min-h-screen bg-[#F3F6F8]">
         <header className="bg-gradient-to-br from-[#0F4C5C] to-[#16697A] px-5 pt-6 pb-8 rounded-b-3xl text-white shadow-md">
-          <Link href="/" className="inline-flex items-center gap-1.5 text-xs font-semibold text-white/90 hover:text-white mb-3">
-            <ArrowLeft className="w-4 h-4" /> Voltar ao início
-          </Link>
+          <div className="flex items-center justify-between mb-3">
+            <Link href="/" className="inline-flex items-center gap-1.5 text-xs font-semibold text-white/90 hover:text-white">
+              <ArrowLeft className="w-4 h-4" /> Voltar ao início
+            </Link>
+            <button
+              type="button"
+              onClick={sair}
+              className="inline-flex items-center gap-1 text-xs font-semibold text-white/90 hover:text-white"
+            >
+              <LogOut className="w-4 h-4" /> Sair
+            </button>
+          </div>
           <div className="flex items-center justify-between">
             <div>
               <h1 className="text-xl font-extrabold">Painel MOB&apos;YAUH</h1>
-              <p className="text-xs text-white/80 mt-1">Histórico e status das suas corridas.</p>
+              <p className="text-xs text-white/80 mt-1">
+                {role ? `Perfil: ${role}` : "Histórico e status das suas corridas."}
+                {statusAssinatura ? ` · Assinatura: ${statusAssinatura}` : ""}
+              </p>
             </div>
             <Link href="/corridas" className="bg-[#10B981] text-white text-xs font-bold px-3.5 py-2 rounded-xl shadow">
               Fila
             </Link>
+          </div>
+
+          <div className="mt-4 bg-white/15 rounded-2xl p-3 flex items-center justify-between">
+            <span className="inline-flex items-center gap-2 text-xs font-semibold">
+              <Wallet className="w-4 h-4" /> Total concluído
+            </span>
+            <span className="text-sm font-extrabold">R$ {totalConcluidas.toFixed(2)}</span>
           </div>
         </header>
 
