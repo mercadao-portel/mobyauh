@@ -1,7 +1,8 @@
-﻿import type { Metadata } from "next";
+import type { Metadata } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
+  manifest: "/manifest.webmanifest",
   title: "MOB'YAUH - Mobilidade e Entregas",
   description: "Plataforma brasileira de mobilidade urbana, corridas de moto, carro e entregas.",
   icons: {
