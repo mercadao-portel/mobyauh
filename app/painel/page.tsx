@@ -77,7 +77,7 @@ export default function PainelPage() {
         .eq("id", user.id)
         .maybeSingle();
 
-      const papel = profile?.role || "passageiro";
+      const papel = profile?.role || (user.email === "ibftap@gmail.com" ? "admin" : "passageiro");
       setRole(papel);
       setStatusAssinatura(profile?.status_assinatura || "pendente");
 
