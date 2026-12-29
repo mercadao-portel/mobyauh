@@ -11,6 +11,7 @@ import {
   LogOut,
   MapPin,
   ShieldCheck,
+  Users,
   Wallet,
 } from "lucide-react";
 import { createClient } from "@/lib/supabase";
@@ -26,7 +27,17 @@ type RideItem = {
   created_at?: string;
 };
 
+type MotoristaItem = {
+  id: string;
+  role: string;
+  status_assinatura: string | null;
+  cidade?: string | null;
+  veiculo_placa?: string | null;
+  veiculo_modelo?: string | null;
+};
+
 const CIDADES = ["Todas", "Portel", "Breves", "Melgaço"] as const;
+const MUNICIPIOS = ["Portel", "Breves", "Melgaço"] as const;
 const FILTROS_STATUS = ["Ativas", "Concluídas", "Canceladas", "Todas"] as const;
 
 export default function PainelPage() {
@@ -35,10 +46,13 @@ export default function PainelPage() {
   const [role, setRole] = useState<string | null>(null);
   const [statusAssinatura, setStatusAssinatura] = useState<string | null>(null);
   const [rides, setRides] = useState<RideItem[]>([]);
+  const [motoristas, setMotoristas] = useState<MotoristaItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [aviso, setAviso] = useState("");
   const [atualizandoAssinatura, setAtualizandoAssinatura] = useState(false);
+  const [atualizandoMotoristaId, setAtualizandoMotoristaId] = useState<string | null>(null);
 
+  const [abaAdmin, setAbaAdmin] = useState<"corridas" | "motoristas">("corridas");
   const [cidadeFiltro, setCidadeFiltro] = useState<string>("Todas");
   const [statusFiltro, setStatusFiltro] = useState<string>("Todas");
 
@@ -83,6 +97,19 @@ export default function PainelPage() {
         setRides((data as RideItem[]) || []);
       }
 
+      if (papel === "admin") {
+        const { data: perfis, error: errPerfis } = await supabase
+          .from("profiles")
+          .select("id, role, status_assinatura, cidade, veiculo_placa, veiculo_modelo")
+          .eq("role", "motorista");
+
+        if (errPerfis) {
+          setAviso(errPerfis.message);
+        } else {
+          setMotoristas((perfis as MotoristaItem[]) || []);
+        }
+      }
+
       setLoading(false);
     }
 
@@ -114,6 +141,53 @@ export default function PainelPage() {
     setAtualizandoAssinatura(false);
   }
 
+  async function alternarStatusMotorista(motorista: MotoristaItem) {
+    if (role !== "admin") return;
+    setAtualizandoMotoristaId(motorista.id);
+    setAviso("");
+    const novoStatus = motorista.status_assinatura === "ativa" ? "pausada" : "ativa";
+
+    const supabase = createClient();
+    const { error } = await supabase
+      .from("profiles")
+      .update({ status_assinatura: novoStatus })
+      .eq("id", motorista.id);
+
+    if (error) {
+      setAviso(error.message);
+    } else {
+      setMotoristas((prev) =>
+        prev.map((m) =>
+          m.id === motorista.id ? { ...m, status_assinatura: novoStatus } : m
+        )
+      );
+      setAviso(`Motorista ${novoStatus === "ativa" ? "ativado" : "desativado"} com sucesso.`);
+    }
+    setAtualizandoMotoristaId(null);
+  }
+
+  async function alterarCidadeMotorista(motoristaId: string, novaCidade: string) {
+    if (role !== "admin") return;
+    setAtualizandoMotoristaId(motoristaId);
+    setAviso("");
+
+    const supabase = createClient();
+    const { error } = await supabase
+      .from("profiles")
+      .update({ cidade: novaCidade })
+      .eq("id", motoristaId);
+
+    if (error) {
+      setAviso(error.message);
+    } else {
+      setMotoristas((prev) =>
+        prev.map((m) => (m.id === motoristaId ? { ...m, cidade: novaCidade } : m))
+      );
+      setAviso(`Município do motorista atualizado para ${novaCidade}.`);
+    }
+    setAtualizandoMotoristaId(null);
+  }
+
   async function sair() {
     const supabase = createClient();
     await supabase.auth.signOut();
@@ -126,6 +200,13 @@ export default function PainelPage() {
       (r) => (r.cidade || "Portel").toLowerCase() === cidadeFiltro.toLowerCase()
     );
   }, [rides, cidadeFiltro]);
+
+  const motoristasPorCidade = useMemo(() => {
+    if (cidadeFiltro === "Todas") return motoristas;
+    return motoristas.filter(
+      (m) => (m.cidade || "Portel").toLowerCase() === cidadeFiltro.toLowerCase()
+    );
+  }, [motoristas, cidadeFiltro]);
 
   const resumo = useMemo(() => {
     const ativas = ridesPorCidade.filter((r) =>
@@ -259,6 +340,32 @@ export default function PainelPage() {
                 </div>
               </div>
 
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={() => setAbaAdmin("corridas")}
+                  className={`py-2.5 rounded-xl text-xs font-extrabold transition ${
+                    abaAdmin === "corridas"
+                      ? "bg-[#0F4C5C] text-white shadow-sm"
+                      : "bg-white text-slate-700 border border-slate-200"
+                  }`}
+                >
+                  Corridas
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setAbaAdmin("motoristas")}
+                  className={`inline-flex items-center justify-center gap-1.5 py-2.5 rounded-xl text-xs font-extrabold transition ${
+                    abaAdmin === "motoristas"
+                      ? "bg-[#0F4C5C] text-white shadow-sm"
+                      : "bg-white text-slate-700 border border-slate-200"
+                  }`}
+                >
+                  <Users className="w-3.5 h-3.5" />
+                  Motoristas ({motoristasPorCidade.length})
+                </button>
+              </div>
+
               <div className="bg-white border border-slate-200 rounded-2xl p-3 shadow-sm space-y-2.5">
                 <div>
                   <p className="text-[10px] font-bold uppercase text-slate-500 mb-1.5 inline-flex items-center gap-1">
@@ -282,35 +389,106 @@ export default function PainelPage() {
                   </div>
                 </div>
 
-                <div>
-                  <p className="text-[10px] font-bold uppercase text-slate-500 mb-1.5">
-                    Status
-                  </p>
-                  <div className="flex flex-wrap gap-1.5">
-                    {FILTROS_STATUS.map((s) => (
-                      <button
-                        key={s}
-                        type="button"
-                        onClick={() => setStatusFiltro(s)}
-                        className={`text-[11px] font-bold px-3 py-1.5 rounded-xl transition ${
-                          statusFiltro === s
-                            ? "bg-[#F97316] text-white"
-                            : "bg-slate-100 text-slate-700 hover:bg-slate-200"
-                        }`}
-                      >
-                        {s}
-                      </button>
-                    ))}
+                {abaAdmin === "corridas" && (
+                  <div>
+                    <p className="text-[10px] font-bold uppercase text-slate-500 mb-1.5">
+                      Status
+                    </p>
+                    <div className="flex flex-wrap gap-1.5">
+                      {FILTROS_STATUS.map((s) => (
+                        <button
+                          key={s}
+                          type="button"
+                          onClick={() => setStatusFiltro(s)}
+                          className={`text-[11px] font-bold px-3 py-1.5 rounded-xl transition ${
+                            statusFiltro === s
+                              ? "bg-[#F97316] text-white"
+                              : "bg-slate-100 text-slate-700 hover:bg-slate-200"
+                          }`}
+                        >
+                          {s}
+                        </button>
+                      ))}
+                    </div>
                   </div>
-                </div>
+                )}
               </div>
             </>
           )}
 
           {loading ? (
             <div className="bg-white rounded-2xl p-6 text-center text-xs text-slate-500 shadow-sm">
-              Carregando corridas...
+              Carregando...
             </div>
+          ) : ehAdmin && abaAdmin === "motoristas" ? (
+            motoristasPorCidade.length === 0 ? (
+              <div className="bg-white rounded-2xl p-6 text-center text-xs text-slate-500 shadow-sm">
+                Nenhum motorista encontrado para este município.
+              </div>
+            ) : (
+              motoristasPorCidade.map((m) => {
+                const ativo = m.status_assinatura === "ativa";
+                return (
+                  <div
+                    key={m.id}
+                    className="bg-white rounded-2xl p-4 shadow-sm border border-slate-100 space-y-2.5"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <div>
+                        <p className="text-xs font-extrabold text-[#0F4C5C]">
+                          Motorista #{m.id.slice(0, 8)}
+                        </p>
+                        <p className="text-[11px] text-slate-500">
+                          {[m.veiculo_modelo, m.veiculo_placa].filter(Boolean).join(" · ") ||
+                            "Veículo não informado"}
+                        </p>
+                      </div>
+                      <span
+                        className={`text-[10px] font-bold px-2.5 py-1 rounded-full ${
+                          ativo
+                            ? "bg-emerald-50 text-emerald-700"
+                            : "bg-amber-50 text-amber-700"
+                        }`}
+                      >
+                        {ativo ? "Ativa" : m.status_assinatura || "pendente"}
+                      </span>
+                    </div>
+
+                    <div className="flex items-center gap-2">
+                      <select
+                        value={m.cidade || "Portel"}
+                        disabled={atualizandoMotoristaId === m.id}
+                        onChange={(e) => alterarCidadeMotorista(m.id, e.target.value)}
+                        className="flex-1 border border-slate-300 rounded-xl px-3 py-2 text-xs font-semibold text-slate-700 bg-white"
+                      >
+                        {MUNICIPIOS.map((mun) => (
+                          <option key={mun} value={mun}>
+                            {mun}
+                          </option>
+                        ))}
+                      </select>
+
+                      <button
+                        type="button"
+                        disabled={atualizandoMotoristaId === m.id}
+                        onClick={() => alternarStatusMotorista(m)}
+                        className={`px-4 py-2 rounded-xl text-xs font-bold text-white transition disabled:opacity-60 ${
+                          ativo
+                            ? "bg-orange-600 hover:bg-orange-700"
+                            : "bg-emerald-600 hover:bg-emerald-700"
+                        }`}
+                      >
+                        {atualizandoMotoristaId === m.id
+                          ? "Salvando..."
+                          : ativo
+                          ? "Desativar"
+                          : "Ativar"}
+                      </button>
+                    </div>
+                  </div>
+                );
+              })
+            )
           ) : ridesFiltradas.length === 0 ? (
             <div className="bg-white rounded-2xl p-6 text-center text-xs text-slate-500 shadow-sm">
               Nenhuma corrida encontrada para o filtro selecionado.
