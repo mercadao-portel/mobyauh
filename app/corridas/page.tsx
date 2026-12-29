@@ -494,15 +494,25 @@ export default function CorridasPage() {
                   )}
 
                   {ride.status === "em_andamento" && ride.motorista_id === userId && (
-                    <button
-                      type="button"
-                      disabled={acaoId === ride.id}
-                      onClick={() => concluirCorrida(ride.id)}
-                      className="w-full inline-flex items-center justify-center gap-1.5 bg-[#0F4C5C] text-white font-bold text-xs py-2.5 rounded-xl hover:bg-[#0B3A46] transition disabled:opacity-60"
-                    >
-                      <Flag className="w-3.5 h-3.5" />
-                      {acaoId === ride.id ? "Concluindo..." : "Concluir corrida"}
-                    </button>
+                    <div className="space-y-2">
+                      <button
+                        type="button"
+                        onClick={() => abrirMaps(ride.destino, ride.tipo_veiculo)}
+                        className="w-full inline-flex items-center justify-center gap-1.5 bg-[#F97316] text-white font-bold text-xs py-2.5 rounded-xl hover:bg-[#EA580C] transition"
+                      >
+                        <Navigation className="w-3.5 h-3.5" />
+                        Abrir rota até o destino (Maps)
+                      </button>
+                      <button
+                        type="button"
+                        disabled={acaoId === ride.id}
+                        onClick={() => concluirCorrida(ride.id)}
+                        className="w-full inline-flex items-center justify-center gap-1.5 bg-[#0F4C5C] text-white font-bold text-xs py-2.5 rounded-xl hover:bg-[#0B3A46] transition disabled:opacity-60"
+                      >
+                        <Flag className="w-3.5 h-3.5" />
+                        {acaoId === ride.id ? "Concluindo..." : "Concluir corrida"}
+                      </button>
+                    </div>
                   )}
                 </div>
               );
