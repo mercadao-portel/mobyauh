@@ -34,6 +34,7 @@ export default function CorridasPage() {
   const router = useRouter();
   const [rides, setRides] = useState<RideRow[]>([]);
   const [userId, setUserId] = useState<string | null>(null);
+  const [assinaturaAtiva, setAssinaturaAtiva] = useState<boolean>(true);
   const [valores, setValores] = useState<Record<string, string>>({});
   const [codigos, setCodigos] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(true);
@@ -53,6 +54,16 @@ export default function CorridasPage() {
         return;
       }
       setUserId(user.id);
+
+      const { data: profile } = await supabase
+        .from("profiles")
+        .select("role, status_assinatura")
+        .eq("id", user.id)
+        .maybeSingle();
+
+      if (profile?.role === "motorista") {
+        setAssinaturaAtiva(profile.status_assinatura === "ativa");
+      }
 
       const { data, error } = await supabase
         .from("rides")
@@ -83,6 +94,10 @@ export default function CorridasPage() {
     setMensagem("");
     if (!userId) {
       router.push("/login");
+      return;
+    }
+    if (!assinaturaAtiva) {
+      setErro("Assinatura inativa. Regularize no painel para enviar propostas.");
       return;
     }
 
@@ -192,6 +207,13 @@ export default function CorridasPage() {
         </header>
 
         <section className="px-4 -mt-4 space-y-3">
+          {!assinaturaAtiva && (
+            <div className="flex items-start gap-2 bg-amber-50 border border-amber-200 text-amber-800 text-xs p-3 rounded-xl">
+              <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+              <span>Sua assinatura de motorista nao esta ativa para enviar propostas.</span>
+            </div>
+          )}
+
           {erro && (
             <div className="flex items-start gap-2 bg-red-50 border border-red-200 text-red-700 text-xs p-3 rounded-xl">
               <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
@@ -264,7 +286,7 @@ export default function CorridasPage() {
                     />
                     <button
                       type="button"
-                      disabled={acaoId === ride.id}
+                      disabled={acaoId === ride.id || !assinaturaAtiva}
                       onClick={() => enviarProposta(ride.id)}
                       className="flex-1 inline-flex items-center justify-center gap-1.5 bg-[#0F4C5C] text-white font-bold text-xs py-2.5 rounded-xl hover:bg-[#0B3A46] transition disabled:opacity-60"
                     >
