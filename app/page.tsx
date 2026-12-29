@@ -17,6 +17,7 @@ import {
   User,
   CheckCircle2,
   AlertCircle,
+  XCircle,
 } from "lucide-react";
 import { createClient } from "@/lib/supabase";
 
@@ -45,6 +46,7 @@ export default function HomePage() {
   const [tipoVeiculo, setTipoVeiculo] = useState<"MOTO" | "CARRO">("MOTO");
   const [nomeUsuario, setNomeUsuario] = useState<string | null>(null);
   const [enviando, setEnviando] = useState(false);
+  const [cancelando, setCancelando] = useState(false);
   const [erro, setErro] = useState("");
   const [rideCriada, setRideCriada] = useState<RideCriada | null>(null);
   const [propostas, setPropostas] = useState<PropostaRow[]>([]);
@@ -150,7 +152,7 @@ export default function HomePage() {
         },
         (payload) => {
           const nova = payload.new as RideCriada;
-          if (nova.status === "concluida") {
+          if (nova.status === "concluida" || nova.status === "cancelada") {
             setRideCriada(null);
             setPropostas([]);
           } else {
@@ -219,6 +221,33 @@ export default function HomePage() {
       );
     } finally {
       setEnviando(false);
+    }
+  }
+
+  async function cancelarCorrida() {
+    if (!rideCriada) return;
+    setErro("");
+    setCancelando(true);
+    try {
+      const supabase = createClient();
+      const { error } = await supabase
+        .from("rides")
+        .update({ status: "cancelada" })
+        .eq("id", rideCriada.id);
+
+      if (error) {
+        setErro(error.message);
+        return;
+      }
+
+      setRideCriada(null);
+      setPropostas([]);
+    } catch (err: unknown) {
+      setErro(
+        err instanceof Error ? err.message : "Erro ao cancelar a corrida."
+      );
+    } finally {
+      setCancelando(false);
     }
   }
 
@@ -370,7 +399,7 @@ export default function HomePage() {
               <div className="bg-emerald-50 border border-emerald-200 text-emerald-900 text-xs p-3 rounded-xl space-y-2">
                 <div className="flex items-start gap-2">
                   <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5 text-emerald-700" />
-                  <div className="space-y-0.5">
+                  <div className="space-y-0.5 flex-1">
                     <p className="font-bold">Corrida ({rideCriada.tipo_veiculo})</p>
                     <p>
                       {rideCriada.embarque} → {rideCriada.destino}
@@ -388,6 +417,20 @@ export default function HomePage() {
                     )}
                   </div>
                 </div>
+
+                {(rideCriada.status === "aguardando_propostas" ||
+                  rideCriada.status === "em_negociacao" ||
+                  rideCriada.status === "aceita") && (
+                  <button
+                    type="button"
+                    disabled={cancelando}
+                    onClick={cancelarCorrida}
+                    className="w-full inline-flex items-center justify-center gap-1.5 bg-white border border-red-200 text-red-700 font-bold text-[11px] py-2 rounded-lg hover:bg-red-50 transition disabled:opacity-60"
+                  >
+                    <XCircle className="w-3.5 h-3.5" />
+                    {cancelando ? "Cancelando..." : "Cancelar corrida"}
+                  </button>
+                )}
 
                 {propostas.length > 0 && (
                   <div className="space-y-1.5 pt-1 border-t border-emerald-200">
