@@ -90,6 +90,28 @@ export default function CorridasPage() {
     carregarCorridas();
   }, [carregarCorridas]);
 
+  useEffect(() => {
+    const supabase = createClient();
+    const canal = supabase
+      .channel("fila-corridas-realtime")
+      .on(
+        "postgres_changes",
+        {
+          event: "*",
+          schema: "public",
+          table: "rides",
+        },
+        () => {
+          carregarCorridas();
+        }
+      )
+      .subscribe();
+
+    return () => {
+      supabase.removeChannel(canal);
+    };
+  }, [carregarCorridas]);
+
   async function enviarProposta(rideId: string) {
     setErro("");
     setMensagem("");
