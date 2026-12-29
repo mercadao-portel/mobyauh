@@ -36,7 +36,7 @@ export default function CorridasPage() {
   const [filtroVeiculo, setFiltroVeiculo] = useState<"TODOS" | "MOTO" | "CARRO">("TODOS");
   const [userId, setUserId] = useState<string | null>(null);
   const [assinaturaAtiva, setAssinaturaAtiva] = useState<boolean>(true);
-  const [propostasEnviadas, setPropostasEnviadas] = useState<Record<string, boolean>>({});
+  const [propostasEnviadas, setPropostasEnviadas] = useState<Record<string, number>>({});
   const [valores, setValores] = useState<Record<string, string>>({});
   const [codigos, setCodigos] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(true);
@@ -87,13 +87,13 @@ export default function CorridasPage() {
         const ids = listaRides.map((r) => r.id);
         const { data: minhasPropostas } = await supabase
           .from("ride_proposals")
-          .select("ride_id")
+          .select("ride_id, valor")
           .eq("driver_id", user.id)
           .in("ride_id", ids);
 
-        const mapa: Record<string, boolean> = {};
+        const mapa: Record<string, number> = {};
         for (const p of minhasPropostas || []) {
-          mapa[p.ride_id] = true;
+          mapa[p.ride_id] = Number(p.valor);
         }
         setPropostasEnviadas(mapa);
       } else {
@@ -143,7 +143,7 @@ export default function CorridasPage() {
       setErro("Assinatura inativa. Regularize no painel para enviar propostas.");
       return;
     }
-    if (propostasEnviadas[rideId]) {
+    if (propostasEnviadas[rideId] !== undefined) {
       setErro("Voce ja enviou proposta para esta corrida.");
       return;
     }
@@ -171,7 +171,7 @@ export default function CorridasPage() {
       }
 
       await supabase.from("rides").update({ status: "em_negociacao" }).eq("id", rideId);
-      setPropostasEnviadas((prev) => ({ ...prev, [rideId]: true }));
+      setPropostasEnviadas((prev) => ({ ...prev, [rideId]: valorNum }));
       setMensagem("Proposta enviada com sucesso.");
       setValores((prev) => ({ ...prev, [rideId]: "" }));
       await carregarCorridas();
@@ -306,7 +306,8 @@ export default function CorridasPage() {
             </div>
           ) : (
             ridesFiltradas.map((ride) => {
-              const jaEnviou = Boolean(propostasEnviadas[ride.id]);
+              const valorEnviado = propostasEnviadas[ride.id];
+              const jaEnviou = valorEnviado !== undefined;
 
               return (
                 <div
@@ -345,32 +346,34 @@ export default function CorridasPage() {
 
                   {(ride.status === "aguardando_propostas" ||
                     ride.status === "em_negociacao") && (
-                    <div className="flex gap-2 pt-1">
-                      <input
-                        type="number"
-                        step="0.50"
-                        min="1"
-                        disabled={jaEnviou}
-                        value={valores[ride.id] || ""}
-                        onChange={(e) =>
-                          setValores((prev) => ({ ...prev, [ride.id]: e.target.value }))
-                        }
-                        placeholder="Valor R$"
-                        className="w-28 bg-[#F3F6F8] border border-gray-200 rounded-xl px-3 py-2 text-xs outline-none focus:border-[#10B981] disabled:opacity-60"
-                      />
-                      <button
-                        type="button"
-                        disabled={acaoId === ride.id || !assinaturaAtiva || jaEnviou}
-                        onClick={() => enviarProposta(ride.id)}
-                        className="flex-1 inline-flex items-center justify-center gap-1.5 bg-[#0F4C5C] text-white font-bold text-xs py-2.5 rounded-xl hover:bg-[#0B3A46] transition disabled:opacity-60"
-                      >
-                        <Send className="w-3.5 h-3.5" />
-                        {jaEnviou
-                          ? "Proposta enviada"
-                          : acaoId === ride.id
-                          ? "Enviando..."
-                          : "Enviar proposta"}
-                      </button>
+                    <div className="space-y-1.5 pt-1">
+                      <div className="flex gap-2">
+                        <input
+                          type="number"
+                          step="0.50"
+                          min="1"
+                          disabled={jaEnviou}
+                          value={valores[ride.id] || ""}
+                          onChange={(e) =>
+                            setValores((prev) => ({ ...prev, [ride.id]: e.target.value }))
+                          }
+                          placeholder="Valor R$"
+                          className="w-28 bg-[#F3F6F8] border border-gray-200 rounded-xl px-3 py-2 text-xs outline-none focus:border-[#10B981] disabled:opacity-60"
+                        />
+                        <button
+                          type="button"
+                          disabled={acaoId === ride.id || !assinaturaAtiva || jaEnviou}
+                          onClick={() => enviarProposta(ride.id)}
+                          className="flex-1 inline-flex items-center justify-center gap-1.5 bg-[#0F4C5C] text-white font-bold text-xs py-2.5 rounded-xl hover:bg-[#0B3A46] transition disabled:opacity-60"
+                        >
+                          <Send className="w-3.5 h-3.5" />
+                          {jaEnviou
+                            ? `Enviada: R$ ${valorEnviado.toFixed(2)}`
+                            : acaoId === ride.id
+                            ? "Enviando..."
+                            : "Enviar proposta"}
+                        </button>
+                      </div>
                     </div>
                   )}
 
