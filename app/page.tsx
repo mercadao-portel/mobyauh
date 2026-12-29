@@ -98,6 +98,17 @@ export default function HomePage() {
 
         if (!user || !ativo) return;
 
+        const { data: perfilRole } = await supabase
+          .from("profiles")
+          .select("role")
+          .eq("id", user.id)
+          .maybeSingle();
+
+        if (perfilRole?.role === "motorista") {
+          router.replace("/corridas");
+          return;
+        }
+
         const { data: profile } = await supabase
           .from("profiles")
           .select("nome_completo")
