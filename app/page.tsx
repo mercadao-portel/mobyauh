@@ -475,6 +475,12 @@ export default function HomePage() {
                             Acompanhar motorista no Maps
                           </button>
                         )}
+                        <a
+                          href={`/chat?rideId=${rideCriada.id}`}
+                          className="w-full inline-flex items-center justify-center gap-1.5 bg-white border border-[#0F4C5C] text-[#0F4C5C] font-bold text-xs py-2.5 rounded-xl hover:bg-slate-50 transition"
+                        >
+                          Abrir chat com o motorista
+                        </a>
                       </div>
                     )}
                     <p className="hidden">
