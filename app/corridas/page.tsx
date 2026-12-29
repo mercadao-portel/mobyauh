@@ -295,6 +295,41 @@ export default function CorridasPage() {
     }
   }
 
+  useEffect(() => {
+    if (!userId) return;
+    const corridaAtiva = rides.find(
+      (r) =>
+        r.motorista_id === userId &&
+        (r.status === "aceita" || r.status === "a_caminho")
+    );
+    if (!corridaAtiva) return;
+    if (typeof navigator === "undefined" || !navigator.geolocation) return;
+
+    let ultimoEnvio = 0;
+    const supabase = createClient();
+
+    const watchId = navigator.geolocation.watchPosition(
+      async (pos) => {
+        const agora = Date.now();
+        if (agora - ultimoEnvio < 5000) return;
+        ultimoEnvio = agora;
+
+        await supabase
+          .from("rides")
+          .update({
+            motorista_lat: pos.coords.latitude,
+            motorista_lng: pos.coords.longitude,
+            motorista_loc_atualizada_em: new Date().toISOString(),
+          })
+          .eq("id", corridaAtiva.id);
+      },
+      () => {},
+      { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }
+    );
+
+    return () => navigator.geolocation.clearWatch(watchId);
+  }, [rides, userId]);
+
   const ridesFiltradas =
     filtroVeiculo === "TODOS"
       ? rides

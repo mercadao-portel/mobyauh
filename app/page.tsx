@@ -27,6 +27,10 @@ interface RideCriada {
   embarque: string;
   destino: string;
   status: string;
+  embarque_lat?: number | null;
+  embarque_lng?: number | null;
+  motorista_lat?: number | null;
+  motorista_lng?: number | null;
   codigo_inicio: string | null;
   preco_acordado: number | null;
 }
@@ -79,7 +83,7 @@ export default function HomePage() {
       const supabase = createClient();
       const { data: rideAtiva } = await supabase
         .from("rides")
-        .select("id, tipo_veiculo, embarque, destino, status, codigo_inicio, preco_acordado")
+        .select("id, tipo_veiculo, embarque, destino, embarque_lat, embarque_lng, motorista_lat, motorista_lng, status, codigo_inicio, preco_acordado")
         .eq("passageiro_id", userId)
         .in("status", ["aguardando_propostas", "em_negociacao", "aceita", "em_andamento"])
         .order("created_at", { ascending: false })
@@ -229,7 +233,7 @@ export default function HomePage() {
           embarque_lng: coords?.lng ?? null,
           status: "aguardando_propostas",
         })
-        .select("id, tipo_veiculo, embarque, destino, status, codigo_inicio, preco_acordado")
+        .select("id, tipo_veiculo, embarque, destino, embarque_lat, embarque_lng, motorista_lat, motorista_lng, status, codigo_inicio, preco_acordado")
         .single();
 
       if (error) {
@@ -305,7 +309,7 @@ export default function HomePage() {
           status: "aceita",
         })
         .eq("id", rideCriada.id)
-        .select("id, tipo_veiculo, embarque, destino, status, codigo_inicio, preco_acordado")
+        .select("id, tipo_veiculo, embarque, destino, embarque_lat, embarque_lng, motorista_lat, motorista_lng, status, codigo_inicio, preco_acordado")
         .single();
 
       if (rideErr) {
@@ -438,9 +442,39 @@ export default function HomePage() {
                     <p className="text-[11px] text-emerald-700">
                       Status: {rideCriada.status === "a_caminho" ? "Motorista a caminho" : rideCriada.status} · ID: {rideCriada.id.slice(0, 8)}
                     </p>
-                    {rideCriada.status === "a_caminho" && (
-                      <div className="mt-2 rounded-xl bg-orange-50 border border-orange-200 px-3 py-2 text-xs font-bold text-[#EA580C]">
-                        O motorista está a caminho! Ao encontrá-lo, informe o código {rideCriada.codigo_inicio}.
+                    {(rideCriada.status === "aceita" || rideCriada.status === "a_caminho") && (
+                      <div className="mt-2 space-y-2">
+                        {rideCriada.status === "a_caminho" && (
+                          <div className="rounded-xl bg-orange-50 border border-orange-200 px-3 py-2 text-xs font-bold text-[#EA580C]">
+                            O motorista está a caminho! Ao encontrá-lo, informe o código {rideCriada.codigo_inicio}.
+                          </div>
+                        )}
+                        {rideCriada.motorista_lat != null && rideCriada.motorista_lng != null && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const origem = `${rideCriada.motorista_lat},${rideCriada.motorista_lng}`;
+                              const destino =
+                                rideCriada.embarque_lat != null && rideCriada.embarque_lng != null
+                                  ? `${rideCriada.embarque_lat},${rideCriada.embarque_lng}`
+                                  : encodeURIComponent(
+                                      /portel|pa\b/i.test(rideCriada.embarque)
+                                        ? rideCriada.embarque
+                                        : `${rideCriada.embarque}, Portel - PA`
+                                    );
+                              const modo = rideCriada.tipo_veiculo === "MOTO" ? "two_wheeler" : "driving";
+                              window.open(
+                                `https://www.google.com/maps/dir/?api=1&origin=${origem}&destination=${destino}&travelmode=${modo}&dir_action=navigate`,
+                                "_blank",
+                                "noopener,noreferrer"
+                              );
+                            }}
+                            className="w-full inline-flex items-center justify-center gap-1.5 bg-[#0F4C5C] text-white font-bold text-xs py-2.5 rounded-xl hover:bg-[#16697A] transition"
+                          >
+                            <MapPin className="w-3.5 h-3.5" />
+                            Acompanhar motorista no Maps
+                          </button>
+                        )}
                       </div>
                     )}
                     <p className="hidden">
