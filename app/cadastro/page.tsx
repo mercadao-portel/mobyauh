@@ -89,7 +89,7 @@ export default function CadastroPage() {
         return;
       }
 
-      if (authData.user) {
+      if (authData.user && authData.session) {
         const { error: profileError } = await supabase.from("profiles").insert({
           id: authData.user.id,
           role,
