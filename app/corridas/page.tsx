@@ -72,7 +72,7 @@ export default function CorridasPage() {
       const { data, error } = await supabase
         .from("rides")
         .select(
-          "id, passageiro_id, motorista_id, tipo_veiculo, embarque, destino, status, codigo_inicio, preco_acordado, created_at"
+          "id, passageiro_id, motorista_id, tipo_veiculo, embarque, destino, embarque_lat, embarque_lng, status, codigo_inicio, preco_acordado, created_at"
         )
         .in("status", ["aguardando_propostas", "em_negociacao", "aceita", "a_caminho", "em_andamento"])
         .order("created_at", { ascending: false });
