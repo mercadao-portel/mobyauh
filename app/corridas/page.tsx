@@ -36,6 +36,7 @@ export default function CorridasPage() {
   const [filtroVeiculo, setFiltroVeiculo] = useState<"TODOS" | "MOTO" | "CARRO">("TODOS");
   const [userId, setUserId] = useState<string | null>(null);
   const [assinaturaAtiva, setAssinaturaAtiva] = useState<boolean>(true);
+  const [propostasEnviadas, setPropostasEnviadas] = useState<Record<string, boolean>>({});
   const [valores, setValores] = useState<Record<string, string>>({});
   const [codigos, setCodigos] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(true);
@@ -78,7 +79,26 @@ export default function CorridasPage() {
         setErro(error.message);
         return;
       }
-      setRides(data || []);
+
+      const listaRides = data || [];
+      setRides(listaRides);
+
+      if (listaRides.length > 0) {
+        const ids = listaRides.map((r) => r.id);
+        const { data: minhasPropostas } = await supabase
+          .from("ride_proposals")
+          .select("ride_id")
+          .eq("driver_id", user.id)
+          .in("ride_id", ids);
+
+        const mapa: Record<string, boolean> = {};
+        for (const p of minhasPropostas || []) {
+          mapa[p.ride_id] = true;
+        }
+        setPropostasEnviadas(mapa);
+      } else {
+        setPropostasEnviadas({});
+      }
     } catch (err: unknown) {
       setErro(err instanceof Error ? err.message : "Erro ao carregar corridas.");
     } finally {
@@ -123,6 +143,10 @@ export default function CorridasPage() {
       setErro("Assinatura inativa. Regularize no painel para enviar propostas.");
       return;
     }
+    if (propostasEnviadas[rideId]) {
+      setErro("Voce ja enviou proposta para esta corrida.");
+      return;
+    }
 
     const bruto = (valores[rideId] || "").replace(",", ".").trim();
     const valorNum = Number(bruto);
@@ -147,6 +171,7 @@ export default function CorridasPage() {
       }
 
       await supabase.from("rides").update({ status: "em_negociacao" }).eq("id", rideId);
+      setPropostasEnviadas((prev) => ({ ...prev, [rideId]: true }));
       setMensagem("Proposta enviada com sucesso.");
       setValores((prev) => ({ ...prev, [rideId]: "" }));
       await carregarCorridas();
@@ -280,104 +305,113 @@ export default function CorridasPage() {
               Nenhuma corrida ativa para este filtro.
             </div>
           ) : (
-            ridesFiltradas.map((ride) => (
-              <div
-                key={ride.id}
-                className="bg-white rounded-2xl p-4 shadow-sm border border-gray-100 space-y-3"
-              >
-                <div className="flex items-center justify-between">
-                  <span className="inline-flex items-center gap-1.5 text-xs font-extrabold text-[#0F4C5C] bg-[#10B981]/15 px-2.5 py-1 rounded-full">
-                    {ride.tipo_veiculo === "CARRO" ? (
-                      <Car className="w-3.5 h-3.5" />
-                    ) : (
-                      <Bike className="w-3.5 h-3.5" />
-                    )}
-                    {ride.tipo_veiculo}
-                  </span>
-                  <span className="text-[11px] font-semibold text-gray-500">
-                    {ride.status}
-                  </span>
-                </div>
+            ridesFiltradas.map((ride) => {
+              const jaEnviou = Boolean(propostasEnviadas[ride.id]);
 
-                <div className="space-y-1.5 text-xs text-[#111827]">
-                  <p className="flex items-center gap-1.5">
-                    <MapPin className="w-4 h-4 text-[#10B981] shrink-0" />
-                    <span>{ride.embarque}</span>
-                  </p>
-                  <p className="flex items-center gap-1.5">
-                    <Navigation className="w-4 h-4 text-[#0F4C5C] shrink-0" />
-                    <span>{ride.destino}</span>
-                  </p>
-                  {ride.preco_acordado !== null && (
-                    <p className="font-bold text-[#0F4C5C]">
-                      Acordado: R$ {Number(ride.preco_acordado).toFixed(2)}
-                    </p>
-                  )}
-                </div>
-
-                {(ride.status === "aguardando_propostas" ||
-                  ride.status === "em_negociacao") && (
-                  <div className="flex gap-2 pt-1">
-                    <input
-                      type="number"
-                      step="0.50"
-                      min="1"
-                      value={valores[ride.id] || ""}
-                      onChange={(e) =>
-                        setValores((prev) => ({ ...prev, [ride.id]: e.target.value }))
-                      }
-                      placeholder="Valor R$"
-                      className="w-28 bg-[#F3F6F8] border border-gray-200 rounded-xl px-3 py-2 text-xs outline-none focus:border-[#10B981]"
-                    />
-                    <button
-                      type="button"
-                      disabled={acaoId === ride.id || !assinaturaAtiva}
-                      onClick={() => enviarProposta(ride.id)}
-                      className="flex-1 inline-flex items-center justify-center gap-1.5 bg-[#0F4C5C] text-white font-bold text-xs py-2.5 rounded-xl hover:bg-[#0B3A46] transition disabled:opacity-60"
-                    >
-                      <Send className="w-3.5 h-3.5" />
-                      {acaoId === ride.id ? "Enviando..." : "Enviar proposta"}
-                    </button>
+              return (
+                <div
+                  key={ride.id}
+                  className="bg-white rounded-2xl p-4 shadow-sm border border-gray-100 space-y-3"
+                >
+                  <div className="flex items-center justify-between">
+                    <span className="inline-flex items-center gap-1.5 text-xs font-extrabold text-[#0F4C5C] bg-[#10B981]/15 px-2.5 py-1 rounded-full">
+                      {ride.tipo_veiculo === "CARRO" ? (
+                        <Car className="w-3.5 h-3.5" />
+                      ) : (
+                        <Bike className="w-3.5 h-3.5" />
+                      )}
+                      {ride.tipo_veiculo}
+                    </span>
+                    <span className="text-[11px] font-semibold text-gray-500">
+                      {ride.status}
+                    </span>
                   </div>
-                )}
 
-                {ride.status === "aceita" && ride.motorista_id === userId && (
-                  <div className="flex gap-2 pt-1">
-                    <input
-                      type="text"
-                      maxLength={4}
-                      value={codigos[ride.id] || ""}
-                      onChange={(e) =>
-                        setCodigos((prev) => ({ ...prev, [ride.id]: e.target.value }))
-                      }
-                      placeholder="Codigo 4 digitos"
-                      className="w-36 bg-[#F3F6F8] border border-gray-200 rounded-xl px-3 py-2 text-xs outline-none focus:border-[#10B981]"
-                    />
+                  <div className="space-y-1.5 text-xs text-[#111827]">
+                    <p className="flex items-center gap-1.5">
+                      <MapPin className="w-4 h-4 text-[#10B981] shrink-0" />
+                      <span>{ride.embarque}</span>
+                    </p>
+                    <p className="flex items-center gap-1.5">
+                      <Navigation className="w-4 h-4 text-[#0F4C5C] shrink-0" />
+                      <span>{ride.destino}</span>
+                    </p>
+                    {ride.preco_acordado !== null && (
+                      <p className="font-bold text-[#0F4C5C]">
+                        Acordado: R$ {Number(ride.preco_acordado).toFixed(2)}
+                      </p>
+                    )}
+                  </div>
+
+                  {(ride.status === "aguardando_propostas" ||
+                    ride.status === "em_negociacao") && (
+                    <div className="flex gap-2 pt-1">
+                      <input
+                        type="number"
+                        step="0.50"
+                        min="1"
+                        disabled={jaEnviou}
+                        value={valores[ride.id] || ""}
+                        onChange={(e) =>
+                          setValores((prev) => ({ ...prev, [ride.id]: e.target.value }))
+                        }
+                        placeholder="Valor R$"
+                        className="w-28 bg-[#F3F6F8] border border-gray-200 rounded-xl px-3 py-2 text-xs outline-none focus:border-[#10B981] disabled:opacity-60"
+                      />
+                      <button
+                        type="button"
+                        disabled={acaoId === ride.id || !assinaturaAtiva || jaEnviou}
+                        onClick={() => enviarProposta(ride.id)}
+                        className="flex-1 inline-flex items-center justify-center gap-1.5 bg-[#0F4C5C] text-white font-bold text-xs py-2.5 rounded-xl hover:bg-[#0B3A46] transition disabled:opacity-60"
+                      >
+                        <Send className="w-3.5 h-3.5" />
+                        {jaEnviou
+                          ? "Proposta enviada"
+                          : acaoId === ride.id
+                          ? "Enviando..."
+                          : "Enviar proposta"}
+                      </button>
+                    </div>
+                  )}
+
+                  {ride.status === "aceita" && ride.motorista_id === userId && (
+                    <div className="flex gap-2 pt-1">
+                      <input
+                        type="text"
+                        maxLength={4}
+                        value={codigos[ride.id] || ""}
+                        onChange={(e) =>
+                          setCodigos((prev) => ({ ...prev, [ride.id]: e.target.value }))
+                        }
+                        placeholder="Codigo 4 digitos"
+                        className="w-36 bg-[#F3F6F8] border border-gray-200 rounded-xl px-3 py-2 text-xs outline-none focus:border-[#10B981]"
+                      />
+                      <button
+                        type="button"
+                        disabled={acaoId === ride.id}
+                        onClick={() => iniciarCorrida(ride)}
+                        className="flex-1 inline-flex items-center justify-center gap-1.5 bg-[#10B981] text-white font-bold text-xs py-2.5 rounded-xl hover:bg-[#059669] transition disabled:opacity-60"
+                      >
+                        <Play className="w-3.5 h-3.5" />
+                        {acaoId === ride.id ? "Iniciando..." : "Iniciar corrida"}
+                      </button>
+                    </div>
+                  )}
+
+                  {ride.status === "em_andamento" && ride.motorista_id === userId && (
                     <button
                       type="button"
                       disabled={acaoId === ride.id}
-                      onClick={() => iniciarCorrida(ride)}
-                      className="flex-1 inline-flex items-center justify-center gap-1.5 bg-[#10B981] text-white font-bold text-xs py-2.5 rounded-xl hover:bg-[#059669] transition disabled:opacity-60"
+                      onClick={() => concluirCorrida(ride.id)}
+                      className="w-full inline-flex items-center justify-center gap-1.5 bg-[#0F4C5C] text-white font-bold text-xs py-2.5 rounded-xl hover:bg-[#0B3A46] transition disabled:opacity-60"
                     >
-                      <Play className="w-3.5 h-3.5" />
-                      {acaoId === ride.id ? "Iniciando..." : "Iniciar corrida"}
+                      <Flag className="w-3.5 h-3.5" />
+                      {acaoId === ride.id ? "Concluindo..." : "Concluir corrida"}
                     </button>
-                  </div>
-                )}
-
-                {ride.status === "em_andamento" && ride.motorista_id === userId && (
-                  <button
-                    type="button"
-                    disabled={acaoId === ride.id}
-                    onClick={() => concluirCorrida(ride.id)}
-                    className="w-full inline-flex items-center justify-center gap-1.5 bg-[#0F4C5C] text-white font-bold text-xs py-2.5 rounded-xl hover:bg-[#0B3A46] transition disabled:opacity-60"
-                  >
-                    <Flag className="w-3.5 h-3.5" />
-                    {acaoId === ride.id ? "Concluindo..." : "Concluir corrida"}
-                  </button>
-                )}
-              </div>
-            ))
+                  )}
+                </div>
+              );
+            })
           )}
         </section>
       </main>
