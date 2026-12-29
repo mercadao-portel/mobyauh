@@ -119,7 +119,7 @@ export default function PainelPage() {
       const novoStatus = statusAssinatura === "ativa" ? "pendente" : "ativa";
       const { error } = await supabase
         .from("profiles")
-        .update({ role: "motorista", status_assinatura: novoStatus })
+        .update({ status_assinatura: novoStatus })
         .eq("id", userId);
 
       if (error) {
@@ -191,7 +191,7 @@ export default function PainelPage() {
               <h1 className="text-xl font-extrabold">Painel MOB&apos;YAUH</h1>
               <p className="text-xs text-white/80 mt-1">
                 {role ? `Perfil: ${role}` : "Histórico e status das suas corridas."}
-                {statusAssinatura ? ` · Assinatura: ${statusAssinatura}` : ""}
+                {role !== "admin" && statusAssinatura ? ` · Assinatura: ${statusAssinatura}` : ""}
               </p>
             </div>
             <Link

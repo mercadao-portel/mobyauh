@@ -123,6 +123,10 @@ export default function HomePage() {
           router.replace("/corridas");
           return;
         }
+        if (perfilRole?.role === "admin") {
+          router.replace("/painel");
+          return;
+        }
 
         const { data: profile } = await supabase
           .from("profiles")
