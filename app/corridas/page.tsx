@@ -182,9 +182,12 @@ export default function CorridasPage() {
     }
   }
 
-  function abrirMaps(endereco: string) {
-    const query = encodeURIComponent(endereco);
-    window.open(`https://www.google.com/maps/dir/?api=1&destination=${query}&travelmode=driving`, "_blank", "noopener,noreferrer");
+  function abrirMaps(endereco: string, tipoVeiculo?: string) {
+    const temCidade = /portel|pa\b/i.test(endereco);
+    const destinoCompleto = temCidade ? endereco : `${endereco}, Portel - PA`;
+    const query = encodeURIComponent(destinoCompleto);
+    const modo = tipoVeiculo === "MOTO" ? "two_wheeler" : "driving";
+    window.open(`https://www.google.com/maps/dir/?api=1&destination=${query}&travelmode=${modo}`, "_blank", "noopener,noreferrer");
   }
 
   async function marcarACaminho(rideId: string) {
@@ -412,7 +415,7 @@ export default function CorridasPage() {
                     <div className="space-y-2 pt-1">
                       <button
                         type="button"
-                        onClick={() => abrirMaps(ride.embarque)}
+                        onClick={() => abrirMaps(ride.embarque, ride.tipo_veiculo)}
                         className="w-full inline-flex items-center justify-center gap-1.5 bg-[#0F4C5C] text-white font-bold text-xs py-2.5 rounded-xl hover:bg-[#16697A] transition"
                       >
                         <MapPin className="w-3.5 h-3.5" />
@@ -434,7 +437,7 @@ export default function CorridasPage() {
                     <div className="space-y-2 pt-1">
                       <button
                         type="button"
-                        onClick={() => abrirMaps(ride.embarque)}
+                        onClick={() => abrirMaps(ride.embarque, ride.tipo_veiculo)}
                         className="w-full inline-flex items-center justify-center gap-1.5 bg-[#0F4C5C] text-white font-bold text-xs py-2.5 rounded-xl hover:bg-[#16697A] transition"
                       >
                         <MapPin className="w-3.5 h-3.5" />
