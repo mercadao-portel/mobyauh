@@ -31,7 +31,7 @@ export default function LoginPage() {
         return;
       }
 
-      router.push("/");
+      router.push("/painel");
     } catch (err: unknown) {
       setErro(err instanceof Error ? err.message : "Erro ao entrar.");
     } finally {
