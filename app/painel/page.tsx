@@ -200,6 +200,12 @@ export default function PainelPage() {
             >
               Fila
             </Link>
+            <Link
+              href="/chat"
+              className="bg-white/15 hover:bg-white/25 text-white font-bold text-xs px-3 py-2 rounded-xl transition"
+            >
+              Chat
+            </Link>
           </div>
 
           <div className="mt-4 bg-white/15 rounded-2xl p-3 flex items-center justify-between">
