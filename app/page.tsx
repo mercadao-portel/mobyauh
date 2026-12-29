@@ -205,6 +205,8 @@ export default function HomePage() {
         return;
       }
 
+      const coords = await obterGpsAtual();
+
       const { data, error } = await supabase
         .from("rides")
         .insert({
@@ -212,6 +214,8 @@ export default function HomePage() {
           tipo_veiculo: tipoVeiculo,
           embarque: origemLimpa,
           destino: destinoLimpo,
+          embarque_lat: coords?.lat ?? null,
+          embarque_lng: coords?.lng ?? null,
           status: "aguardando_propostas",
         })
         .select("id, tipo_veiculo, embarque, destino, status, codigo_inicio, preco_acordado")

@@ -24,6 +24,8 @@ interface RideRow {
   tipo_veiculo: string;
   embarque: string;
   destino: string;
+  embarque_lat?: number | null;
+  embarque_lng?: number | null;
   status: string;
   codigo_inicio: string | null;
   preco_acordado: number | null;
@@ -182,12 +184,22 @@ export default function CorridasPage() {
     }
   }
 
-  function abrirMaps(endereco: string, tipoVeiculo?: string) {
-    const temCidade = /portel|pa\b/i.test(endereco);
-    const destinoCompleto = temCidade ? endereco : `${endereco}, Portel - PA`;
-    const query = encodeURIComponent(destinoCompleto);
+  function abrirMaps(
+    endereco: string,
+    tipoVeiculo?: string,
+    lat?: number | null,
+    lng?: number | null
+  ) {
+    const destinoParam =
+      typeof lat === "number" && typeof lng === "number"
+        ? `${lat},${lng}`
+        : encodeURIComponent(/portel|pa\b/i.test(endereco) ? endereco : `${endereco}, Portel - PA`);
     const modo = tipoVeiculo === "MOTO" ? "two_wheeler" : "driving";
-    window.open(`https://www.google.com/maps/dir/?api=1&destination=${query}&travelmode=${modo}`, "_blank", "noopener,noreferrer");
+    window.open(
+      `https://www.google.com/maps/dir/?api=1&destination=${destinoParam}&travelmode=${modo}`,
+      "_blank",
+      "noopener,noreferrer"
+    );
   }
 
   async function marcarACaminho(rideId: string) {
@@ -415,7 +427,7 @@ export default function CorridasPage() {
                     <div className="space-y-2 pt-1">
                       <button
                         type="button"
-                        onClick={() => abrirMaps(ride.embarque, ride.tipo_veiculo)}
+                        onClick={() => abrirMaps(ride.embarque, ride.tipo_veiculo, ride.embarque_lat, ride.embarque_lng)}
                         className="w-full inline-flex items-center justify-center gap-1.5 bg-[#0F4C5C] text-white font-bold text-xs py-2.5 rounded-xl hover:bg-[#16697A] transition"
                       >
                         <MapPin className="w-3.5 h-3.5" />
@@ -437,7 +449,7 @@ export default function CorridasPage() {
                     <div className="space-y-2 pt-1">
                       <button
                         type="button"
-                        onClick={() => abrirMaps(ride.embarque, ride.tipo_veiculo)}
+                        onClick={() => abrirMaps(ride.embarque, ride.tipo_veiculo, ride.embarque_lat, ride.embarque_lng)}
                         className="w-full inline-flex items-center justify-center gap-1.5 bg-[#0F4C5C] text-white font-bold text-xs py-2.5 rounded-xl hover:bg-[#16697A] transition"
                       >
                         <MapPin className="w-3.5 h-3.5" />
