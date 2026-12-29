@@ -215,7 +215,7 @@ export default function PainelPage() {
             <span className="text-sm font-extrabold">R$ {totalConcluidas.toFixed(2)}</span>
           </div>
 
-          <button
+          {role !== "admin" && (<button
             type="button"
             disabled={salvandoAssinatura}
             onClick={alternarAssinatura}
@@ -227,7 +227,7 @@ export default function PainelPage() {
               : statusAssinatura === "ativa"
               ? "Pausar assinatura de motorista"
               : "Ativar assinatura de motorista"}
-          </button>
+          </button>)}
 
           {aviso && <p className="text-[11px] text-emerald-200 mt-2">{aviso}</p>}
         </header>
