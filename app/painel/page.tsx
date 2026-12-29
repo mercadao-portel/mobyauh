@@ -3,7 +3,17 @@
 import { useEffect, useState, useCallback } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, Car, Bike, CheckCircle2, Clock, Wallet, LogOut, ShieldCheck } from "lucide-react";
+import {
+  ArrowLeft,
+  Car,
+  Bike,
+  CheckCircle2,
+  Clock,
+  Wallet,
+  LogOut,
+  ShieldCheck,
+  Star,
+} from "lucide-react";
 import { createClient } from "@/lib/supabase";
 
 interface RidePainel {
@@ -14,6 +24,7 @@ interface RidePainel {
   status: string;
   preco_acordado: number | null;
   codigo_inicio: string | null;
+  avaliacao_nota: number | null;
   created_at: string;
 }
 
@@ -25,11 +36,14 @@ export default function PainelPage() {
   const [role, setRole] = useState<string>("");
   const [statusAssinatura, setStatusAssinatura] = useState<string>("");
   const [salvandoAssinatura, setSalvandoAssinatura] = useState(false);
+  const [avaliandoId, setAvaliandoId] = useState<string | null>(null);
   const [aviso, setAviso] = useState("");
 
   const carregar = useCallback(async () => {
     const supabase = createClient();
-    const { data: { user } } = await supabase.auth.getUser();
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
     if (!user) {
       router.push("/login");
       return;
@@ -49,12 +63,14 @@ export default function PainelPage() {
 
     const { data } = await supabase
       .from("rides")
-      .select("id, tipo_veiculo, embarque, destino, status, preco_acordado, codigo_inicio, created_at")
+      .select(
+        "id, tipo_veiculo, embarque, destino, status, preco_acordado, codigo_inicio, avaliacao_nota, created_at"
+      )
       .or(`passageiro_id.eq.${user.id},motorista_id.eq.${user.id}`)
       .order("created_at", { ascending: false })
       .limit(20);
 
-    setRides(data || []);
+    setRides((data as RidePainel[]) || []);
     setLoading(false);
   }, [router]);
 
@@ -86,6 +102,29 @@ export default function PainelPage() {
     }
   }
 
+  async function avaliarCorrida(rideId: string, nota: number) {
+    setAviso("");
+    setAvaliandoId(rideId);
+    try {
+      const supabase = createClient();
+      const { error } = await supabase
+        .from("rides")
+        .update({ avaliacao_nota: nota })
+        .eq("id", rideId);
+
+      if (error) {
+        setAviso(error.message);
+        return;
+      }
+      setRides((prev) =>
+        prev.map((r) => (r.id === rideId ? { ...r, avaliacao_nota: nota } : r))
+      );
+      setAviso(`Avaliação ${nota}/5 salva.`);
+    } finally {
+      setAvaliandoId(null);
+    }
+  }
+
   async function sair() {
     const supabase = createClient();
     await supabase.auth.signOut();
@@ -101,7 +140,10 @@ export default function PainelPage() {
       <main className="w-full max-w-md min-h-screen bg-[#F3F6F8]">
         <header className="bg-gradient-to-br from-[#0F4C5C] to-[#16697A] px-5 pt-6 pb-8 rounded-b-3xl text-white shadow-md">
           <div className="flex items-center justify-between mb-3">
-            <Link href="/" className="inline-flex items-center gap-1.5 text-xs font-semibold text-white/90 hover:text-white">
+            <Link
+              href="/"
+              className="inline-flex items-center gap-1.5 text-xs font-semibold text-white/90 hover:text-white"
+            >
               <ArrowLeft className="w-4 h-4" /> Voltar ao início
             </Link>
             <button
@@ -120,7 +162,10 @@ export default function PainelPage() {
                 {statusAssinatura ? ` · Assinatura: ${statusAssinatura}` : ""}
               </p>
             </div>
-            <Link href="/corridas" className="bg-[#10B981] text-white text-xs font-bold px-3.5 py-2 rounded-xl shadow">
+            <Link
+              href="/corridas"
+              className="bg-[#10B981] text-white text-xs font-bold px-3.5 py-2 rounded-xl shadow"
+            >
               Fila
             </Link>
           </div>
@@ -151,27 +196,74 @@ export default function PainelPage() {
 
         <section className="px-4 -mt-4 space-y-3">
           {loading ? (
-            <div className="bg-white rounded-2xl p-5 text-center text-xs text-gray-500 shadow-sm">Carregando...</div>
+            <div className="bg-white rounded-2xl p-5 text-center text-xs text-gray-500 shadow-sm">
+              Carregando...
+            </div>
           ) : rides.length === 0 ? (
-            <div className="bg-white rounded-2xl p-5 text-center text-xs text-gray-500 shadow-sm">Nenhuma corrida registrada.</div>
+            <div className="bg-white rounded-2xl p-5 text-center text-xs text-gray-500 shadow-sm">
+              Nenhuma corrida registrada.
+            </div>
           ) : (
             rides.map((r) => (
-              <div key={r.id} className="bg-white rounded-2xl p-4 shadow-sm border border-gray-100 space-y-2">
+              <div
+                key={r.id}
+                className="bg-white rounded-2xl p-4 shadow-sm border border-gray-100 space-y-2"
+              >
                 <div className="flex items-center justify-between">
                   <span className="inline-flex items-center gap-1.5 text-xs font-extrabold text-[#0F4C5C] bg-[#10B981]/15 px-2.5 py-1 rounded-full">
-                    {r.tipo_veiculo === "CARRO" ? <Car className="w-3.5 h-3.5" /> : <Bike className="w-3.5 h-3.5" />}
+                    {r.tipo_veiculo === "CARRO" ? (
+                      <Car className="w-3.5 h-3.5" />
+                    ) : (
+                      <Bike className="w-3.5 h-3.5" />
+                    )}
                     {r.tipo_veiculo}
                   </span>
                   <span className="inline-flex items-center gap-1 text-[11px] font-bold text-[#0F4C5C]">
-                    {r.status === "concluida" ? <CheckCircle2 className="w-3.5 h-3.5 text-[#10B981]" /> : <Clock className="w-3.5 h-3.5 text-[#F97316]" />}
+                    {r.status === "concluida" ? (
+                      <CheckCircle2 className="w-3.5 h-3.5 text-[#10B981]" />
+                    ) : (
+                      <Clock className="w-3.5 h-3.5 text-[#F97316]" />
+                    )}
                     {r.status}
                   </span>
                 </div>
-                <p className="text-xs text-[#111827] font-semibold">{r.embarque} → {r.destino}</p>
+                <p className="text-xs text-[#111827] font-semibold">
+                  {r.embarque} → {r.destino}
+                </p>
                 <div className="flex items-center justify-between text-[11px] text-gray-500">
-                  <span>{r.preco_acordado !== null ? `R$ ${Number(r.preco_acordado).toFixed(2)}` : "Aguardando valor"}</span>
+                  <span>
+                    {r.preco_acordado !== null
+                      ? `R$ ${Number(r.preco_acordado).toFixed(2)}`
+                      : "Aguardando valor"}
+                  </span>
                   {r.codigo_inicio && <span>Código: {r.codigo_inicio}</span>}
                 </div>
+
+                {r.status === "concluida" && (
+                  <div className="pt-2 border-t border-gray-100 flex items-center justify-between">
+                    <span className="text-[11px] font-semibold text-gray-600">
+                      {r.avaliacao_nota ? `Nota: ${r.avaliacao_nota}/5` : "Avaliar corrida:"}
+                    </span>
+                    <div className="flex items-center gap-1">
+                      {[1, 2, 3, 4, 5].map((nota) => (
+                        <button
+                          key={nota}
+                          type="button"
+                          disabled={avaliandoId === r.id}
+                          onClick={() => avaliarCorrida(r.id, nota)}
+                          className={`p-1 rounded transition ${
+                            (r.avaliacao_nota || 0) >= nota
+                              ? "text-amber-500"
+                              : "text-gray-300 hover:text-amber-400"
+                          }`}
+                          aria-label={`Avaliar ${nota} estrelas`}
+                        >
+                          <Star className="w-4 h-4 fill-current" />
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
               </div>
             ))
           )}
