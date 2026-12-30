@@ -720,6 +720,9 @@ export default function HomePage() {
                     <p className="text-[10px] text-gray-500 truncate">
                       {p.categoria || "Parceiro"} • {p.municipio}
                     </p>
+                    <span className="mt-2 inline-flex w-full items-center justify-center gap-1 rounded-lg bg-[#10B981] px-2 py-1.5 text-[10px] font-extrabold text-white shadow-sm">
+                      <MessageCircle className="w-3 h-3" /> WhatsApp
+                    </span>
                   </div>
                 </a>
               ) : (
