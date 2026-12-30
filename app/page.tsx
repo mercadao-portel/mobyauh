@@ -7,7 +7,6 @@ import {
   Bike,
   Car,
   Package,
-  DollarSign,
   MapPin,
   Navigation,
   Search,
@@ -46,7 +45,10 @@ interface PropostaRow {
 export default function HomePage() {
   function obterGpsAtual(): Promise<{ lat: number; lng: number } | null> {
     return new Promise((resolve) => {
-      if (typeof navigator === 'undefined' || !navigator.geolocation) { resolve(null); return; }
+      if (typeof navigator === "undefined" || !navigator.geolocation) {
+        resolve(null);
+        return;
+      }
       navigator.geolocation.getCurrentPosition(
         (pos) => resolve({ lat: pos.coords.latitude, lng: pos.coords.longitude }),
         () => resolve(null),
@@ -83,7 +85,9 @@ export default function HomePage() {
       const supabase = createClient();
       const { data: rideAtiva } = await supabase
         .from("rides")
-        .select("id, tipo_veiculo, embarque, destino, embarque_lat, embarque_lng, motorista_lat, motorista_lng, status, codigo_inicio, preco_acordado")
+        .select(
+          "id, tipo_veiculo, embarque, destino, embarque_lat, embarque_lng, motorista_lat, motorista_lng, status, codigo_inicio, preco_acordado"
+        )
         .eq("passageiro_id", userId)
         .in("status", ["aguardando_propostas", "em_negociacao", "aceita", "em_andamento"])
         .order("created_at", { ascending: false })
@@ -152,7 +156,7 @@ export default function HomePage() {
     return () => {
       ativo = false;
     };
-  }, [carregarRideAtiva]);
+  }, [carregarRideAtiva, router]);
 
   useEffect(() => {
     if (!rideCriada?.id) return;
@@ -237,7 +241,9 @@ export default function HomePage() {
           embarque_lng: coords?.lng ?? null,
           status: "aguardando_propostas",
         })
-        .select("id, tipo_veiculo, embarque, destino, embarque_lat, embarque_lng, motorista_lat, motorista_lng, status, codigo_inicio, preco_acordado")
+        .select(
+          "id, tipo_veiculo, embarque, destino, embarque_lat, embarque_lng, motorista_lat, motorista_lng, status, codigo_inicio, preco_acordado"
+        )
         .single();
 
       if (error) {
@@ -313,7 +319,9 @@ export default function HomePage() {
           status: "aceita",
         })
         .eq("id", rideCriada.id)
-        .select("id, tipo_veiculo, embarque, destino, embarque_lat, embarque_lng, motorista_lat, motorista_lng, status, codigo_inicio, preco_acordado")
+        .select(
+          "id, tipo_veiculo, embarque, destino, embarque_lat, embarque_lng, motorista_lat, motorista_lng, status, codigo_inicio, preco_acordado"
+        )
         .single();
 
       if (rideErr) {
@@ -322,7 +330,9 @@ export default function HomePage() {
       }
 
       if (!rideAtualizada?.codigo_inicio) {
-        setErro("Código de início não foi persistido no banco. Verifique coluna e RLS de rides.");
+        setErro(
+          "Código de início não foi persistido no banco. Verifique coluna e RLS de rides."
+        );
         return;
       }
 
@@ -444,41 +454,52 @@ export default function HomePage() {
                       {rideCriada.embarque} → {rideCriada.destino}
                     </p>
                     <p className="text-[11px] text-emerald-700">
-                      Status: {rideCriada.status === "a_caminho" ? "Motorista a caminho" : rideCriada.status} · ID: {rideCriada.id.slice(0, 8)}
+                      Status:{" "}
+                      {rideCriada.status === "a_caminho"
+                        ? "Motorista a caminho"
+                        : rideCriada.status}{" "}
+                      · ID: {rideCriada.id.slice(0, 8)}
                     </p>
-                    {(rideCriada.status === "aceita" || rideCriada.status === "a_caminho") && (
+                    {(rideCriada.status === "aceita" ||
+                      rideCriada.status === "a_caminho") && (
                       <div className="mt-2 space-y-2">
                         {rideCriada.status === "a_caminho" && (
                           <div className="rounded-xl bg-orange-50 border border-orange-200 px-3 py-2 text-xs font-bold text-[#EA580C]">
-                            O motorista está a caminho! Ao encontrá-lo, informe o código {rideCriada.codigo_inicio}.
+                            O motorista está a caminho! Ao encontrá-lo, informe o
+                            código {rideCriada.codigo_inicio}.
                           </div>
                         )}
-                        {rideCriada.motorista_lat != null && rideCriada.motorista_lng != null && (
-                          <button
-                            type="button"
-                            onClick={() => {
-                              const origem = `${rideCriada.motorista_lat},${rideCriada.motorista_lng}`;
-                              const destino =
-                                rideCriada.embarque_lat != null && rideCriada.embarque_lng != null
-                                  ? `${rideCriada.embarque_lat},${rideCriada.embarque_lng}`
-                                  : encodeURIComponent(
-                                      /portel|pa\b/i.test(rideCriada.embarque)
-                                        ? rideCriada.embarque
-                                        : `${rideCriada.embarque}, Portel - PA`
-                                    );
-                              const modo = rideCriada.tipo_veiculo === "MOTO" ? "two_wheeler" : "driving";
-                              window.open(
-                                `https://www.google.com/maps/dir/?api=1&origin=${origem}&destination=${destino}&travelmode=${modo}&dir_action=navigate`,
-                                "_blank",
-                                "noopener,noreferrer"
-                              );
-                            }}
-                            className="w-full inline-flex items-center justify-center gap-1.5 bg-[#0F4C5C] text-white font-bold text-xs py-2.5 rounded-xl hover:bg-[#16697A] transition"
-                          >
-                            <MapPin className="w-3.5 h-3.5" />
-                            Acompanhar motorista no Maps
-                          </button>
-                        )}
+                        {rideCriada.motorista_lat != null &&
+                          rideCriada.motorista_lng != null && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                const origem = `${rideCriada.motorista_lat},${rideCriada.motorista_lng}`;
+                                const destinoNav =
+                                  rideCriada.embarque_lat != null &&
+                                  rideCriada.embarque_lng != null
+                                    ? `${rideCriada.embarque_lat},${rideCriada.embarque_lng}`
+                                    : encodeURIComponent(
+                                        /portel|pa\b/i.test(rideCriada.embarque)
+                                          ? rideCriada.embarque
+                                          : `${rideCriada.embarque}, Portel - PA`
+                                      );
+                                const modo =
+                                  rideCriada.tipo_veiculo === "MOTO"
+                                    ? "two_wheeler"
+                                    : "driving";
+                                window.open(
+                                  `https://www.google.com/maps/dir/?api=1&origin=${origem}&destination=${destinoNav}&travelmode=${modo}&dir_action=navigate`,
+                                  "_blank",
+                                  "noopener,noreferrer"
+                                );
+                              }}
+                              className="w-full inline-flex items-center justify-center gap-1.5 bg-[#0F4C5C] text-white font-bold text-xs py-2.5 rounded-xl hover:bg-[#16697A] transition"
+                            >
+                              <MapPin className="w-3.5 h-3.5" />
+                              Acompanhar motorista no Maps
+                            </button>
+                          )}
                         <a
                           href={`/chat?rideId=${rideCriada.id}`}
                           className="w-full inline-flex items-center justify-center gap-1.5 bg-white border border-[#0F4C5C] text-[#0F4C5C] font-bold text-xs py-2.5 rounded-xl hover:bg-slate-50 transition"
@@ -487,13 +508,13 @@ export default function HomePage() {
                         </a>
                       </div>
                     )}
-                    <p className="hidden">
-                    </p>
                     {rideCriada.codigo_inicio && (
                       <p className="text-xs font-extrabold text-[#0F4C5C] pt-1">
                         Código de início: {rideCriada.codigo_inicio}
                         {rideCriada.preco_acordado !== null
-                          ? ` · Acordado: R$ ${Number(rideCriada.preco_acordado).toFixed(2)}`
+                          ? ` · Acordado: R$ ${Number(
+                              rideCriada.preco_acordado
+                            ).toFixed(2)}`
                           : ""}
                       </p>
                     )}
@@ -577,20 +598,25 @@ export default function HomePage() {
             Anúncios e parceiros na sua cidade
           </h3>
           <div className="grid grid-cols-2 gap-3">
-            <div className="bg-white rounded-2xl p-3.5 shadow-sm border border-gray-100 flex flex-col justify-between min-h-[125px]">
+            <Link
+              href="/parceiros"
+              className="bg-white rounded-2xl p-3.5 shadow-sm border border-gray-100 flex flex-col justify-between min-h-[125px] hover:border-[#F97316] transition"
+            >
               <div className="w-9 h-9 rounded-xl bg-orange-50 text-[#F97316] flex items-center justify-center mb-2">
                 <Store className="w-5 h-5" />
               </div>
               <div>
-                <p className="text-xs font-extrabold text-[#111827]">Anuncie sua loja</p>
+                <p className="text-xs font-extrabold text-[#111827]">
+                  Anuncie sua loja
+                </p>
                 <p className="text-[11px] text-gray-500 mt-0.5">
                   Apareça para todos os usuários do MOB&apos;YAUH.
                 </p>
               </div>
-            </div>
+            </Link>
 
             <Link
-              href="/corridas"
+              href="/chat"
               className="bg-white rounded-2xl p-3.5 shadow-sm border border-gray-100 flex flex-col justify-between min-h-[125px] hover:border-[#10B981] transition"
             >
               <div className="w-9 h-9 rounded-xl bg-emerald-50 text-[#10B981] flex items-center justify-center mb-2">
@@ -622,10 +648,10 @@ export default function HomePage() {
             <span>Entregador</span>
           </Link>
           <Link
-            href="/painel"
+            href="/parceiros"
             className="flex items-center gap-1.5 text-gray-600 hover:text-[#0F4C5C] font-semibold text-xs px-4 py-2.5 rounded-full transition"
           >
-            <DollarSign className="w-4 h-4" />
+            <Store className="w-4 h-4" />
             <span>Parceiros</span>
           </Link>
         </nav>
