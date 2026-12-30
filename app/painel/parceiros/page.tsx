@@ -11,6 +11,8 @@ type Parceiro = {
   municipio: string;
   nome_responsavel: string;
   telefone: string;
+  endereco: string | null;
+  midia_url: string | null;
   descricao: string | null;
   valor_mensal: number;
   status_assinatura: "pausada" | "ativa";
@@ -141,6 +143,10 @@ export default function PainelParceirosPage() {
                 </div>
                 <p className="text-xs text-slate-600">
                   {p.municipio} • {p.nome_responsavel} • {p.telefone}
+                </p>
+                {p.endereco && (<p className="text-xs text-slate-500">Endereço: {p.endereco}</p>)}
+                {p.midia_url && (<img src={p.midia_url} alt={p.negocio} className="mt-2 h-24 w-auto rounded-xl object-cover border border-slate-100" />)}
+                <p className="hidden">
                 </p>
                 {p.descricao && (
                   <p className="text-xs text-slate-500">{p.descricao}</p>

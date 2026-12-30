@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { ArrowLeft, Store, MessageCircle, ExternalLink, CheckCircle2 } from "lucide-react";
+import { ArrowLeft, Store, MessageCircle, ExternalLink, CheckCircle2, ImagePlus } from "lucide-react";
 import { createClient } from "@supabase/supabase-js";
 
 const PAGBANK_ANUNCIO_URL = "https://pag.ae/82uAbUxEu";
@@ -18,9 +18,11 @@ export default function ParceirosPage() {
   const [modo, setModo] = useState<"anunciar" | "suporte">("anunciar");
   const [negocio, setNegocio] = useState("");
   const [municipio, setMunicipio] = useState("Portel");
+  const [endereco, setEndereco] = useState("");
   const [nome, setNome] = useState("");
   const [telefone, setTelefone] = useState("");
   const [descricao, setDescricao] = useState("");
+  const [arquivo, setArquivo] = useState<File | null>(null);
   const [enviando, setEnviando] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
   const [enviado, setEnviado] = useState(false);
@@ -36,12 +38,29 @@ export default function ParceirosPage() {
       try {
         const supabase = getSupabase();
         if (supabase) {
+          let midiaUrl: string | null = null;
+
+          if (arquivo) {
+            const ext = arquivo.name.split(".").pop() || "jpg";
+            const fileName = `${Date.now()}-${Math.random().toString(36).slice(2)}.${ext}`;
+            const { error: uploadErr } = await supabase.storage
+              .from("parceiros")
+              .upload(fileName, arquivo, { upsert: false });
+
+            if (uploadErr) throw uploadErr;
+
+            const { data: pub } = supabase.storage.from("parceiros").getPublicUrl(fileName);
+            midiaUrl = pub?.publicUrl || null;
+          }
+
           const { error } = await supabase.from("parceiros").insert({
             negocio: negocio.trim(),
             municipio,
+            endereco: endereco.trim() || null,
             nome_responsavel: nome.trim(),
             telefone: telefone.trim(),
             descricao: descricao.trim() || null,
+            midia_url: midiaUrl,
             valor_mensal: 49.9,
             status_assinatura: "pausada",
             ativo: false,
@@ -124,7 +143,9 @@ export default function ParceirosPage() {
                 onClick={() => {
                   setEnviado(false);
                   setNegocio("");
+                  setEndereco("");
                   setDescricao("");
+                  setArquivo(null);
                 }}
                 className="w-full text-xs font-bold text-[#0F4C5C] underline py-1"
               >
@@ -161,6 +182,33 @@ export default function ParceirosPage() {
                       <option value="Breves">Breves</option>
                       <option value="Melgaço">Melgaço</option>
                     </select>
+                  </div>
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 mb-1">Endereço do estabelecimento</label>
+                    <input
+                      required
+                      value={endereco}
+                      onChange={(e) => setEndereco(e.target.value)}
+                      placeholder="Ex: Av. Floriano Peixoto, 120 - Centro"
+                      className="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm outline-none focus:border-[#0F4C5C]"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 mb-1">
+                      Foto / banner da loja (opcional)
+                    </label>
+                    <label className="flex items-center gap-2 w-full rounded-xl border border-dashed border-slate-300 px-3 py-3 text-xs text-slate-600 cursor-pointer hover:border-[#0F4C5C] bg-slate-50">
+                      <ImagePlus className="w-4 h-4 text-[#0F4C5C]" />
+                      <span className="truncate">
+                        {arquivo ? arquivo.name : "Toque para enviar imagem ou logo"}
+                      </span>
+                      <input
+                        type="file"
+                        accept="image/*"
+                        className="hidden"
+                        onChange={(e) => setArquivo(e.target.files?.[0] || null)}
+                      />
+                    </label>
                   </div>
                 </>
               )}
