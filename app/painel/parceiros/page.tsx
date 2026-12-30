@@ -12,7 +12,8 @@ import {
   Pencil,
   X,
   ImagePlus,
-, Trash2 } from "lucide-react";
+  Trash2,
+} from "lucide-react";
 import { createClient } from "@supabase/supabase-js";
 
 type Parceiro = {
@@ -52,6 +53,10 @@ export default function PainelParceirosPage() {
     setErro(null);
     const supabase = getSupabase();
     if (!supabase) {
+      alert("Supabase não configurado no navegador.");
+      return;
+    }
+    if (!supabase) {
       setErro("Supabase não configurado.");
       setCarregando(false);
       return;
@@ -68,6 +73,10 @@ export default function PainelParceirosPage() {
 
   async function alternarAtivo(p: Parceiro) {
     const supabase = getSupabase();
+    if (!supabase) {
+      alert("Supabase não configurado no navegador.");
+      return;
+    }
     if (!supabase) return;
     const novoAtivo = !p.ativo;
     const { error } = await supabase
@@ -95,6 +104,10 @@ export default function PainelParceirosPage() {
     e.preventDefault();
     if (!editando) return;
     const supabase = getSupabase();
+    if (!supabase) {
+      alert("Supabase não configurado no navegador.");
+      return;
+    }
     if (!supabase) return;
 
     setSalvando(true);
@@ -145,13 +158,17 @@ export default function PainelParceirosPage() {
   async function excluirParceiro(p: { id: string; negocio: string }) {
     const ok = window.confirm(`Deseja realmente excluir o anúncio "${p.negocio}"? Essa ação não pode ser desfeita.`);
     if (!ok) return;
-    const supabase = createClient();
+    const supabase = getSupabase();
+    if (!supabase) {
+      alert("Supabase não configurado no navegador.");
+      return;
+    }
     const { error } = await supabase.from("parceiros").delete().eq("id", p.id);
     if (error) {
       alert("Erro ao excluir anúncio: " + error.message);
       return;
     }
-    setParceiros((prev) => prev.filter((item) => item.id !== p.id));
+    setItens((prev: Parceiro[]) => prev.filter((item: Parceiro) => item.id !== p.id));
   }
 
   return (
