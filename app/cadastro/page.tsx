@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { User, Car, Bike, ArrowLeft, CheckCircle2, AlertCircle } from "lucide-react";
+import { User, Car, Bike, Package, ArrowLeft, CheckCircle2, AlertCircle } from "lucide-react";
 import { createClient } from "@/lib/supabase";
 
 type Plano = {
@@ -14,6 +14,7 @@ type Plano = {
 
 export default function CadastroPage() {
   const [role, setRole] = useState<"passageiro" | "motorista">("passageiro");
+  const [modalidade, setModalidade] = useState<"corrida" | "entrega" | "ambos">("corrida");
   const [nomeCompleto, setNomeCompleto] = useState("");
   const [cpf, setCpf] = useState("");
   const [dataNascimento, setDataNascimento] = useState("");
@@ -82,10 +83,19 @@ export default function CadastroPage() {
     return Number(p.valor_padrao);
   }
 
+  function labelModalidade(m: "corrida" | "entrega" | "ambos") {
+    if (m === "entrega") return "Entregador";
+    if (m === "ambos") return "Corrida e Entregador";
+    return "Corrida";
+  }
+
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setErro("");
-    if (role === "motorista") { setLinkPagamento(tipoVeiculo === "MOTO" ? "https://pag.ae/82usd-Gm9" : "https://pag.ae/82useRihM"); } setSucesso("");
+    if (role === "motorista") {
+      setLinkPagamento(tipoVeiculo === "MOTO" ? "https://pag.ae/82usd-Gm9" : "https://pag.ae/82useRihM");
+    }
+    setSucesso("");
     setLoading(true);
 
     try {
@@ -98,11 +108,12 @@ export default function CadastroPage() {
           emailRedirectTo: `${window.location.origin}/painel`,
           data: {
             role,
-          cidade,
-          status_assinatura: role === "motorista" ? "pausada" : null,
-          veiculo_marca: role === "motorista" ? veiculoMarca.trim() : null,
-          veiculo_modelo: role === "motorista" ? veiculoModelo.trim() : null,
-          veiculo_placa: role === "motorista" ? veiculoPlaca.trim().toUpperCase() : null,
+            modalidade: role === "motorista" ? modalidade : null,
+            cidade,
+            status_assinatura: role === "motorista" ? "pausada" : null,
+            veiculo_marca: role === "motorista" ? veiculoMarca.trim() : null,
+            veiculo_modelo: role === "motorista" ? veiculoModelo.trim() : null,
+            veiculo_placa: role === "motorista" ? veiculoPlaca.trim().toUpperCase() : null,
             nome_completo: nomeCompleto,
             tipo_veiculo: role === "motorista" ? tipoVeiculo : null,
           },
@@ -169,9 +180,12 @@ export default function CadastroPage() {
         }
       }
 
-      if (role === "motorista") { setLinkPagamento(tipoVeiculo === "MOTO" ? "https://pag.ae/82usd-Gm9" : "https://pag.ae/82useRihM"); } setSucesso(
+      if (role === "motorista") {
+        setLinkPagamento(tipoVeiculo === "MOTO" ? "https://pag.ae/82usd-Gm9" : "https://pag.ae/82useRihM");
+      }
+      setSucesso(
         role === "motorista"
-          ? `Cadastro de motorista (${tipoVeiculo} · R$ ${precoVigente(tipoVeiculo).toFixed(2)}/mês) enviado! Confirme seu e-mail e aguarde aprovação ON/OFF.`
+          ? `Cadastro de motorista (${labelModalidade(modalidade)} · ${tipoVeiculo} · R$ ${precoVigente(tipoVeiculo).toFixed(2)}/mês) enviado! Confirme seu e-mail e aguarde aprovação ON/OFF.`
           : "Cadastro realizado! Verifique sua caixa de entrada (e spam) para confirmar seu e-mail antes de entrar."
       );
     } catch (err: unknown) {
@@ -316,8 +330,52 @@ export default function CadastroPage() {
             {role === "motorista" && (
               <div className="pt-2 border-t border-gray-100 space-y-3">
                 <p className="text-xs font-extrabold text-[#F97316]">
-                  Veículo e Habilitação (Motorista)
+                  Modalidade, Veículo e Habilitação
                 </p>
+
+                <div className="space-y-1.5">
+                  <label className="block text-xs font-bold text-[#0F4C5C]">
+                    Como você deseja atuar?
+                  </label>
+                  <div className="grid grid-cols-3 gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setModalidade("corrida")}
+                      className={`flex flex-col items-center justify-center p-2.5 rounded-xl border text-[11px] transition ${
+                        modalidade === "corrida"
+                          ? "bg-[#0F4C5C]/10 border-[#0F4C5C] text-[#0F4C5C] font-extrabold"
+                          : "bg-[#F3F6F8] border-gray-200 text-gray-600 font-semibold"
+                      }`}
+                    >
+                      <Car className="w-4 h-4 mb-1" />
+                      Corrida
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setModalidade("entrega")}
+                      className={`flex flex-col items-center justify-center p-2.5 rounded-xl border text-[11px] transition ${
+                        modalidade === "entrega"
+                          ? "bg-[#F97316]/15 border-[#F97316] text-[#EA580C] font-extrabold"
+                          : "bg-[#F3F6F8] border-gray-200 text-gray-600 font-semibold"
+                      }`}
+                    >
+                      <Package className="w-4 h-4 mb-1" />
+                      Entregador
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setModalidade("ambos")}
+                      className={`flex flex-col items-center justify-center p-2.5 rounded-xl border text-[11px] transition ${
+                        modalidade === "ambos"
+                          ? "bg-[#10B981]/15 border-[#10B981] text-[#0F4C5C] font-extrabold"
+                          : "bg-[#F3F6F8] border-gray-200 text-gray-600 font-semibold"
+                      }`}
+                    >
+                      <CheckCircle2 className="w-4 h-4 mb-1" />
+                      Ambos
+                    </button>
+                  </div>
+                </div>
 
                 <div className="grid grid-cols-2 gap-3">
                   <button
@@ -450,7 +508,7 @@ export default function CadastroPage() {
             {loading
               ? "Cadastrando..."
               : role === "motorista"
-              ? `CRIAR CONTA DE MOTORISTA (${tipoVeiculo})`
+              ? `CRIAR CONTA DE ${labelModalidade(modalidade).toUpperCase()} (${tipoVeiculo})`
               : "CRIAR CONTA DE PASSAGEIRO"}
           </button>
 
