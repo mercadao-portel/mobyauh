@@ -9,6 +9,7 @@ import {
   Car,
   Clock,
   ExternalLink,
+  History,
   LogOut,
   MapPin,
   Users,
@@ -56,6 +57,8 @@ export default function PainelPage() {
   const [loading, setLoading] = useState(true);
   const [aviso, setAviso] = useState("");
   const [atualizandoId, setAtualizandoId] = useState<string | null>(null);
+
+  const [mostrarHistorico, setMostrarHistorico] = useState(false);
 
   const [abaAdmin, setAbaAdmin] = useState<"corridas" | "motoristas" | "municipios">("corridas");
   const [cidadeFiltro, setCidadeFiltro] = useState<string>("Todas");
@@ -329,12 +332,14 @@ export default function PainelPage() {
               </p>
             </div>
             <div className="flex items-center gap-2">
-              <Link
-                href="/corridas"
-                className="bg-[#10B981] hover:bg-[#059669] text-white font-bold text-xs px-3.5 py-2 rounded-xl transition"
-              >
-                Fila
-              </Link>
+              {(ehAdmin || ehMotorista) && (
+                <Link
+                  href="/corridas"
+                  className="bg-[#10B981] hover:bg-[#059669] text-white font-bold text-xs px-3.5 py-2 rounded-xl transition"
+                >
+                  Fila
+                </Link>
+              )}
               <Link
                 href="/chat"
                 className="bg-white/15 hover:bg-white/25 text-white font-bold text-xs px-3.5 py-2 rounded-xl transition"
@@ -443,7 +448,12 @@ export default function PainelPage() {
                   <MapPin className="w-3.5 h-3.5" />
                   Cidades ({municipiosAtivos.length})
                 </button>
-                <a href="/painel/parceiros" className="inline-flex items-center justify-center rounded-xl bg-[#10B981] px-3 py-2 text-xs font-extrabold text-white shadow-sm hover:bg-[#059669] transition">Parceiros</a>
+                <Link
+                  href="/painel/parceiros"
+                  className="inline-flex items-center justify-center rounded-xl bg-[#10B981] px-3 py-2 text-xs font-extrabold text-white shadow-sm hover:bg-[#059669] transition"
+                >
+                  Parceiros
+                </Link>
               </div>
 
               {abaAdmin !== "municipios" && (
@@ -612,47 +622,77 @@ export default function PainelPage() {
                 );
               })
             )
-          ) : ridesFiltradas.length === 0 ? (
-            <div className="bg-white rounded-2xl p-6 text-center text-xs text-slate-500 shadow-sm">
-              Nenhuma corrida encontrada para o filtro selecionado.
-            </div>
+          ) : !ehAdmin && !mostrarHistorico ? (
+            <button
+              type="button"
+              onClick={() => setMostrarHistorico(true)}
+              className="w-full bg-white rounded-2xl p-4 shadow-sm border border-slate-200 flex items-center justify-between hover:border-[#0F4C5C] transition"
+            >
+              <span className="inline-flex items-center gap-2 text-sm font-extrabold text-[#0F4C5C]">
+                <History className="w-4 h-4 text-[#10B981]" />
+                Histórico ({ridesFiltradas.length})
+              </span>
+              <span className="text-xs font-bold text-slate-500">Ver corridas</span>
+            </button>
           ) : (
-            ridesFiltradas.map((ride) => (
-              <div
-                key={ride.id}
-                className="bg-white rounded-2xl p-4 shadow-sm border border-slate-100 space-y-2"
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-2">
-                    <span className="inline-flex items-center gap-1 bg-emerald-50 text-[#0F4C5C] font-extrabold text-[11px] px-2.5 py-1 rounded-full">
-                      {ride.tipo_veiculo === "MOTO" ? (
-                        <Bike className="w-3.5 h-3.5" />
-                      ) : (
-                        <Car className="w-3.5 h-3.5" />
-                      )}
-                      {ride.tipo_veiculo}
-                    </span>
-                    <span className="text-[10px] font-bold text-slate-500 bg-slate-100 px-2 py-0.5 rounded-full">
-                      {ride.cidade || "Portel"}
-                    </span>
-                  </div>
-                  <span className="inline-flex items-center gap-1 text-[11px] font-bold text-orange-600">
-                    <Clock className="w-3.5 h-3.5" />
-                    {ride.status}
+            <div className="space-y-3">
+              {!ehAdmin && (
+                <button
+                  type="button"
+                  onClick={() => setMostrarHistorico(false)}
+                  className="w-full bg-white rounded-2xl px-4 py-3 shadow-sm border border-slate-200 flex items-center justify-between hover:border-[#0F4C5C] transition"
+                >
+                  <span className="inline-flex items-center gap-2 text-xs font-extrabold text-[#0F4C5C]">
+                    <History className="w-4 h-4 text-[#10B981]" />
+                    Histórico ({ridesFiltradas.length})
                   </span>
+                  <span className="text-xs font-bold text-slate-500">Ocultar</span>
+                </button>
+              )}
+
+              {ridesFiltradas.length === 0 ? (
+                <div className="bg-white rounded-2xl p-6 text-center text-xs text-slate-500 shadow-sm">
+                  Nenhuma corrida encontrada para o filtro selecionado.
                 </div>
+              ) : (
+                ridesFiltradas.map((ride) => (
+                  <div
+                    key={ride.id}
+                    className="bg-white rounded-2xl p-4 shadow-sm border border-slate-100 space-y-2"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-2">
+                        <span className="inline-flex items-center gap-1 bg-emerald-50 text-[#0F4C5C] font-extrabold text-[11px] px-2.5 py-1 rounded-full">
+                          {ride.tipo_veiculo === "MOTO" ? (
+                            <Bike className="w-3.5 h-3.5" />
+                          ) : (
+                            <Car className="w-3.5 h-3.5" />
+                          )}
+                          {ride.tipo_veiculo}
+                        </span>
+                        <span className="text-[10px] font-bold text-slate-500 bg-slate-100 px-2 py-0.5 rounded-full">
+                          {ride.cidade || "Portel"}
+                        </span>
+                      </div>
+                      <span className="inline-flex items-center gap-1 text-[11px] font-bold text-orange-600">
+                        <Clock className="w-3.5 h-3.5" />
+                        {ride.status}
+                      </span>
+                    </div>
 
-                <p className="text-xs font-bold text-slate-800">
-                  {ride.embarque} → {ride.destino}
-                </p>
+                    <p className="text-xs font-bold text-slate-800">
+                      {ride.embarque} → {ride.destino}
+                    </p>
 
-                <p className="text-[11px] text-slate-500">
-                  {ride.preco_acordado !== null
-                    ? `Valor: R$ ${Number(ride.preco_acordado).toFixed(2)}`
-                    : "Aguardando valor"}
-                </p>
-              </div>
-            ))
+                    <p className="text-[11px] text-slate-500">
+                      {ride.preco_acordado !== null
+                        ? `Valor: R$ ${Number(ride.preco_acordado).toFixed(2)}`
+                        : "Aguardando valor"}
+                    </p>
+                  </div>
+                ))
+              )}
+            </div>
           )}
         </section>
       </div>
