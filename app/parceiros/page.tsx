@@ -1,11 +1,31 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
-import { ArrowLeft, Store, MessageCircle, ExternalLink, CheckCircle2, ImagePlus } from "lucide-react";
+import {
+  ArrowLeft,
+  Store,
+  ImagePlus,
+  FileCheck2,
+  ExternalLink,
+  CheckCircle2,
+  MapPin,
+  MessageCircle,
+} from "lucide-react";
 import { createClient } from "@supabase/supabase-js";
 
 const PAGBANK_ANUNCIO_URL = "https://pag.ae/82uAbUxEu";
+
+type ParceiroAtivo = {
+  id: string;
+  negocio: string;
+  municipio: string;
+  categoria: string | null;
+  endereco: string | null;
+  telefone: string;
+  descricao: string | null;
+  midia_url: string | null;
+};
 
 function getSupabase() {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -15,67 +35,94 @@ function getSupabase() {
 }
 
 export default function ParceirosPage() {
-  const [modo, setModo] = useState<"anunciar" | "suporte">("anunciar");
+  const [aba, setAba] = useState<"vitrine" | "cadastrar">("vitrine");
+  const [ativos, setAtivos] = useState<ParceiroAtivo[]>([]);
+
   const [negocio, setNegocio] = useState("");
+  const [categoria, setCategoria] = useState("Comércio");
   const [municipio, setMunicipio] = useState("Portel");
   const [endereco, setEndereco] = useState("");
   const [nome, setNome] = useState("");
   const [telefone, setTelefone] = useState("");
   const [descricao, setDescricao] = useState("");
-  const [arquivo, setArquivo] = useState<File | null>(null);
+  const [banner, setBanner] = useState<File | null>(null);
+  const [bannerPreview, setBannerPreview] = useState<string | null>(null);
+  const [comprovante, setComprovante] = useState<File | null>(null);
   const [enviando, setEnviando] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
   const [enviado, setEnviado] = useState(false);
 
+  useEffect(() => {
+    const supabase = getSupabase();
+    if (!supabase) return;
+    supabase
+      .from("parceiros")
+      .select("id, negocio, municipio, categoria, endereco, telefone, descricao, midia_url")
+      .eq("ativo", true)
+      .order("created_at", { ascending: false })
+      .then(({ data }) => {
+        if (data) setAtivos(data as ParceiroAtivo[]);
+      });
+  }, []);
+
+  function selecionarBanner(file: File | null) {
+    setBanner(file);
+    if (file) setBannerPreview(URL.createObjectURL(file));
+    else setBannerPreview(null);
+  }
+
+  async function uploadArquivo(bucket: string, file: File) {
+    const supabase = getSupabase();
+    if (!supabase) return null;
+    const ext = file.name.split(".").pop() || "jpg";
+    const fileName = `${Date.now()}-${Math.random().toString(36).slice(2)}.${ext}`;
+    const { error } = await supabase.storage.from(bucket).upload(fileName, file, { upsert: false });
+    if (error) throw error;
+    const { data } = supabase.storage.from(bucket).getPublicUrl(fileName);
+    return data?.publicUrl || null;
+  }
+
   async function enviar(e: React.FormEvent) {
     e.preventDefault();
     setErro(null);
-    if (!nome.trim() || !telefone.trim()) return;
-    if (modo === "anunciar" && !negocio.trim()) return;
-
-    if (modo === "anunciar") {
-      setEnviando(true);
-      try {
-        const supabase = getSupabase();
-        if (supabase) {
-          let midiaUrl: string | null = null;
-
-          if (arquivo) {
-            const ext = arquivo.name.split(".").pop() || "jpg";
-            const fileName = `${Date.now()}-${Math.random().toString(36).slice(2)}.${ext}`;
-            const { error: uploadErr } = await supabase.storage
-              .from("parceiros")
-              .upload(fileName, arquivo, { upsert: false });
-
-            if (uploadErr) throw uploadErr;
-
-            const { data: pub } = supabase.storage.from("parceiros").getPublicUrl(fileName);
-            midiaUrl = pub?.publicUrl || null;
-          }
-
-          const { error } = await supabase.from("parceiros").insert({
-            negocio: negocio.trim(),
-            municipio,
-            endereco: endereco.trim() || null,
-            nome_responsavel: nome.trim(),
-            telefone: telefone.trim(),
-            descricao: descricao.trim() || null,
-            midia_url: midiaUrl,
-            valor_mensal: 49.9,
-            status_assinatura: "pausada",
-            ativo: false,
-          });
-          if (error) throw error;
-        }
-      } catch (err) {
-        setErro(err instanceof Error ? err.message : "Erro ao salvar cadastro.");
-        setEnviando(false);
-        return;
-      }
-      setEnviando(false);
+    if (!negocio.trim() || !nome.trim() || !telefone.trim() || !endereco.trim()) return;
+    if (!banner) {
+      setErro("Envie o banner/imagem da sua loja para destacar seu anúncio.");
+      return;
     }
 
-    setEnviado(true);
+    setEnviando(true);
+    try {
+      const supabase = getSupabase();
+      if (!supabase) throw new Error("Supabase não configurado.");
+
+      const midiaUrl = await uploadArquivo("parceiros", banner);
+      const comprovanteUrl = comprovante
+        ? await uploadArquivo("comprovantes-parceiros", comprovante)
+        : null;
+
+      const { error } = await supabase.from("parceiros").insert({
+        negocio: negocio.trim(),
+        categoria,
+        municipio,
+        endereco: endereco.trim(),
+        nome_responsavel: nome.trim(),
+        telefone: telefone.trim(),
+        descricao: descricao.trim() || null,
+        midia_url: midiaUrl,
+        comprovante_url: comprovanteUrl,
+        valor_mensal: 49.9,
+        status_assinatura: "pausada",
+        ativo: false,
+      });
+
+      if (error) throw error;
+      setEnviado(true);
+    } catch (err) {
+      setErro(err instanceof Error ? err.message : "Erro ao salvar anúncio.");
+    } finally {
+      setEnviando(false);
+    }
   }
 
   return (
@@ -85,147 +132,213 @@ export default function ParceirosPage() {
           <ArrowLeft className="w-5 h-5" />
         </Link>
         <div>
-          <h1 className="text-lg font-extrabold leading-tight">Parceiros &amp; Suporte</h1>
-          <p className="text-xs text-white/80">Divulgue sua loja por R$ 49,90/mês</p>
+          <h1 className="text-lg font-extrabold leading-tight">Parceiros MOB&apos;YAUH</h1>
+          <p className="text-xs text-white/80">Vitrine local e divulgação por R$ 49,90/mês</p>
         </div>
       </header>
 
       <div className="max-w-md mx-auto p-4 space-y-4">
-        <section className="bg-white rounded-2xl p-4 shadow-sm border border-slate-100">
-          <div className="flex gap-2 mb-4">
-            <button
-              type="button"
-              onClick={() => { setModo("anunciar"); setEnviado(false); setErro(null); }}
-              className={`flex-1 py-2.5 px-3 rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5 ${
-                modo === "anunciar" ? "bg-[#0F4C5C] text-white" : "bg-slate-100 text-slate-600"
-              }`}
-            >
-              <Store className="w-4 h-4" /> Anunciar Loja
-            </button>
-            <button
-              type="button"
-              onClick={() => { setModo("suporte"); setEnviado(false); setErro(null); }}
-              className={`flex-1 py-2.5 px-3 rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5 ${
-                modo === "suporte" ? "bg-[#10B981] text-white" : "bg-slate-100 text-slate-600"
-              }`}
-            >
-              <MessageCircle className="w-4 h-4" /> Suporte
-            </button>
-          </div>
+        <div className="flex gap-2 bg-white p-1.5 rounded-2xl shadow-sm border border-slate-100">
+          <button
+            type="button"
+            onClick={() => setAba("vitrine")}
+            className={`flex-1 py-2.5 rounded-xl text-xs font-extrabold transition ${
+              aba === "vitrine" ? "bg-[#0F4C5C] text-white" : "text-slate-600"
+            }`}
+          >
+            Lojas Parceiras ({ativos.length})
+          </button>
+          <button
+            type="button"
+            onClick={() => { setAba("cadastrar"); setEnviado(false); }}
+            className={`flex-1 py-2.5 rounded-xl text-xs font-extrabold transition ${
+              aba === "cadastrar" ? "bg-[#10B981] text-white" : "text-slate-600"
+            }`}
+          >
+            Anunciar minha loja
+          </button>
+        </div>
 
-          {enviado ? (
-            <div className="py-4 space-y-3">
-              <div className="text-center space-y-1">
-                <CheckCircle2 className="w-10 h-10 text-[#10B981] mx-auto" />
-                <p className="font-extrabold text-[#0F4C5C]">
-                  {modo === "anunciar" ? "Cadastro enviado (pausado)" : "Mensagem registrada"}
+        {aba === "vitrine" ? (
+          <div className="space-y-3">
+            {ativos.length === 0 ? (
+              <div className="bg-white rounded-2xl p-6 text-center border border-slate-100 space-y-2">
+                <Store className="w-8 h-8 text-slate-300 mx-auto" />
+                <p className="text-sm font-bold text-[#0F4C5C]">Seja a primeira loja em destaque</p>
+                <p className="text-xs text-slate-500">
+                  Coloque o banner da sua empresa no MOB&apos;YAUH por <strong>R$ 49,90/mês</strong>.
                 </p>
-                <p className="text-xs text-slate-600">
-                  {modo === "anunciar"
-                    ? `Conclua o pagamento de R$ 49,90/mês no PagBank para o admin ativar ${negocio} em ${municipio}.`
-                    : "Nossa equipe recebeu seu contato e retornará em breve."}
-                </p>
-              </div>
-
-              {modo === "anunciar" && (
-                <a
-                  href={PAGBANK_ANUNCIO_URL}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="w-full bg-[#10B981] hover:bg-[#059669] text-white font-bold py-3 rounded-xl text-sm flex items-center justify-center gap-2 transition"
+                <button
+                  type="button"
+                  onClick={() => setAba("cadastrar")}
+                  className="mt-2 inline-flex items-center justify-center rounded-xl bg-[#10B981] px-4 py-2.5 text-xs font-bold text-white"
                 >
-                  Pagar R$ 49,90 no PagBank <ExternalLink className="w-4 h-4" />
-                </a>
-              )}
-
-              <button
-                type="button"
-                onClick={() => {
-                  setEnviado(false);
-                  setNegocio("");
-                  setEndereco("");
-                  setDescricao("");
-                  setArquivo(null);
-                }}
-                className="w-full text-xs font-bold text-[#0F4C5C] underline py-1"
-              >
-                Novo envio
-              </button>
+                  Anunciar agora
+                </button>
+              </div>
+            ) : (
+              ativos.map((p) => {
+                const zap = p.telefone.replace(/\D/g, "");
+                return (
+                  <article
+                    key={p.id}
+                    className="bg-white rounded-2xl overflow-hidden shadow-sm border border-slate-100"
+                  >
+                    <div className="h-44 w-full bg-[#0F4C5C]/10 relative">
+                      {p.midia_url ? (
+                        <img src={p.midia_url} alt={p.negocio} className="h-full w-full object-cover" />
+                      ) : (
+                        <div className="h-full w-full flex items-center justify-center text-[#0F4C5C]/40">
+                          <Store className="w-10 h-10" />
+                        </div>
+                      )}
+                      {p.categoria && (
+                        <span className="absolute top-3 left-3 bg-white/95 text-[#0F4C5C] text-[10px] font-extrabold px-2.5 py-1 rounded-full shadow-sm">
+                          {p.categoria}
+                        </span>
+                      )}
+                    </div>
+                    <div className="p-4 space-y-2">
+                      <h2 className="font-extrabold text-[#0F4C5C] text-base">{p.negocio}</h2>
+                      <p className="text-xs text-slate-500 flex items-center gap-1">
+                        <MapPin className="w-3.5 h-3.5 shrink-0 text-[#10B981]" />
+                        {p.endereco ? `${p.endereco} • ${p.municipio}` : p.municipio}
+                      </p>
+                      {p.descricao && <p className="text-xs text-slate-600">{p.descricao}</p>}
+                      <a
+                        href={`https://wa.me/55${zap}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-[#10B981] py-2.5 text-xs font-bold text-white hover:bg-[#059669] transition"
+                      >
+                        <MessageCircle className="w-4 h-4" /> Chamar no WhatsApp
+                      </a>
+                    </div>
+                  </article>
+                );
+              })
+            )}
+          </div>
+        ) : enviado ? (
+          <section className="bg-white rounded-2xl p-5 shadow-sm border border-slate-100 space-y-3 text-center">
+            <CheckCircle2 className="w-12 h-12 text-[#10B981] mx-auto" />
+            <h2 className="font-extrabold text-[#0F4C5C] text-base">Banner e cadastro enviados!</h2>
+            <p className="text-xs text-slate-600">
+              Seu anúncio de <strong>{negocio}</strong> ({municipio}) entrou como <strong>pausado</strong>. Conclua o pagamento de <strong>R$ 49,90/mês</strong> no PagBank para o admin ativar na vitrine.
+            </p>
+            <a
+              href={PAGBANK_ANUNCIO_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="w-full bg-[#10B981] hover:bg-[#059669] text-white font-bold py-3 rounded-xl text-sm flex items-center justify-center gap-2 transition"
+            >
+              Pagar R$ 49,90 no PagBank <ExternalLink className="w-4 h-4" />
+            </a>
+            <button
+              type="button"
+              onClick={() => { setEnviado(false); setAba("vitrine"); }}
+              className="text-xs font-bold text-[#0F4C5C] underline"
+            >
+              Voltar para a vitrine
+            </button>
+          </section>
+        ) : (
+          <form onSubmit={enviar} className="bg-white rounded-2xl p-4 shadow-sm border border-slate-100 space-y-3">
+            <div className="rounded-xl bg-[#0F4C5C]/5 border border-[#0F4C5C]/15 p-3 text-xs text-[#0F4C5C]">
+              <strong>Plano Parceiro Profissional — R$ 49,90/mês</strong><br />
+              Seu banner em destaque na vitrine com botão direto para o seu WhatsApp.
             </div>
-          ) : (
-            <form onSubmit={enviar} className="space-y-3">
-              {modo === "anunciar" && (
-                <>
-                  <div className="rounded-xl bg-[#0F4C5C]/5 border border-[#0F4C5C]/15 p-3 text-xs text-[#0F4C5C]">
-                    <span className="font-extrabold">Plano Parceiro Local:</span>{" "}
-                    <strong>R$ 49,90/mês</strong> — sua loja aparece na vitrine após confirmação no painel.
-                  </div>
-                  <div>
-                    <label className="block text-xs font-bold text-slate-700 mb-1">Nome do negócio / loja</label>
-                    <input
-                      required
-                      value={negocio}
-                      onChange={(e) => setNegocio(e.target.value)}
-                      placeholder="Ex: Farmácia do Porto"
-                      className="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm outline-none focus:border-[#0F4C5C]"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-xs font-bold text-slate-700 mb-1">Município</label>
-                    <select
-                      value={municipio}
-                      onChange={(e) => setMunicipio(e.target.value)}
-                      className="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm outline-none focus:border-[#0F4C5C] bg-white"
-                    >
-                      <option value="Portel">Portel</option>
-                      <option value="Bagre">Bagre</option>
-                      <option value="Breves">Breves</option>
-                      <option value="Melgaço">Melgaço</option>
-                    </select>
-                  </div>
-                  <div>
-                    <label className="block text-xs font-bold text-slate-700 mb-1">Endereço do estabelecimento</label>
-                    <input
-                      required
-                      value={endereco}
-                      onChange={(e) => setEndereco(e.target.value)}
-                      placeholder="Ex: Av. Floriano Peixoto, 120 - Centro"
-                      className="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm outline-none focus:border-[#0F4C5C]"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-xs font-bold text-slate-700 mb-1">
-                      Foto / banner da loja (opcional)
-                    </label>
-                    <label className="flex items-center gap-2 w-full rounded-xl border border-dashed border-slate-300 px-3 py-3 text-xs text-slate-600 cursor-pointer hover:border-[#0F4C5C] bg-slate-50">
-                      <ImagePlus className="w-4 h-4 text-[#0F4C5C]" />
-                      <span className="truncate">
-                        {arquivo ? arquivo.name : "Toque para enviar imagem ou logo"}
-                      </span>
-                      <input
-                        type="file"
-                        accept="image/*"
-                        className="hidden"
-                        onChange={(e) => setArquivo(e.target.files?.[0] || null)}
-                      />
-                    </label>
-                  </div>
-                </>
-              )}
 
+            {bannerPreview && (
+              <div className="rounded-2xl overflow-hidden border border-slate-200">
+                <p className="text-[10px] font-bold uppercase tracking-wide bg-slate-50 px-3 py-1.5 text-slate-500">
+                  Pré-visualização do banner no app
+                </p>
+                <img src={bannerPreview} alt="Prévia do banner" className="h-40 w-full object-cover" />
+              </div>
+            )}
+
+            <div>
+              <label className="block text-xs font-bold text-slate-700 mb-1">Banner / imagem da loja *</label>
+              <label className="flex items-center gap-2 w-full rounded-xl border-2 border-dashed border-[#10B981]/50 px-3 py-3 text-xs text-[#0F4C5C] cursor-pointer bg-[#10B981]/5 hover:bg-[#10B981]/10 transition">
+                <ImagePlus className="w-4 h-4 text-[#10B981] shrink-0" />
+                <span className="truncate font-bold">
+                  {banner ? banner.name : "Selecionar banner da loja (JPG/PNG)"}
+                </span>
+                <input
+                  type="file"
+                  accept="image/*"
+                  className="hidden"
+                  onChange={(e) => selecionarBanner(e.target.files?.[0] || null)}
+                />
+              </label>
+            </div>
+
+            <div className="grid grid-cols-2 gap-2">
               <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1">Seu nome</label>
+                <label className="block text-xs font-bold text-slate-700 mb-1">Categoria</label>
+                <select
+                  value={categoria}
+                  onChange={(e) => setCategoria(e.target.value)}
+                  className="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm bg-white outline-none focus:border-[#0F4C5C]"
+                >
+                  <option value="Comércio">Comércio</option>
+                  <option value="Alimentação">Alimentação</option>
+                  <option value="Farmácia">Farmácia</option>
+                  <option value="Serviços">Serviços</option>
+                  <option value="Moda">Moda</option>
+                </select>
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1">Município</label>
+                <select
+                  value={municipio}
+                  onChange={(e) => setMunicipio(e.target.value)}
+                  className="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm bg-white outline-none focus:border-[#0F4C5C]"
+                >
+                  <option value="Portel">Portel</option>
+                  <option value="Bagre">Bagre</option>
+                  <option value="Breves">Breves</option>
+                  <option value="Melgaço">Melgaço</option>
+                </select>
+              </div>
+            </div>
+
+            <div>
+              <label className="block text-xs font-bold text-slate-700 mb-1">Nome do negócio / loja *</label>
+              <input
+                required
+                value={negocio}
+                onChange={(e) => setNegocio(e.target.value)}
+                placeholder="Ex: Restaurante Sabor do Marajó"
+                className="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm outline-none focus:border-[#0F4C5C]"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-bold text-slate-700 mb-1">Endereço completo *</label>
+              <input
+                required
+                value={endereco}
+                onChange={(e) => setEndereco(e.target.value)}
+                placeholder="Ex: Av. Duque de Caxias, 45 - Centro"
+                className="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm outline-none focus:border-[#0F4C5C]"
+              />
+            </div>
+
+            <div className="grid grid-cols-2 gap-2">
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1">Responsável *</label>
                 <input
                   required
                   value={nome}
                   onChange={(e) => setNome(e.target.value)}
-                  placeholder="Ex: João Almeida"
+                  placeholder="Seu nome"
                   className="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm outline-none focus:border-[#0F4C5C]"
                 />
               </div>
-
               <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1">Telefone / WhatsApp</label>
+                <label className="block text-xs font-bold text-slate-700 mb-1">WhatsApp *</label>
                 <input
                   required
                   value={telefone}
@@ -234,38 +347,50 @@ export default function ParceirosPage() {
                   className="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm outline-none focus:border-[#0F4C5C]"
                 />
               </div>
+            </div>
 
-              <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1">
-                  {modo === "anunciar" ? "O que você vende / promoção" : "Como podemos ajudar?"}
-                </label>
-                <textarea
-                  rows={3}
-                  value={descricao}
-                  onChange={(e) => setDescricao(e.target.value)}
-                  placeholder={modo === "anunciar" ? "Ex: Entrega rápida no centro e bairro" : "Descreva sua dúvida"}
-                  className="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm outline-none focus:border-[#0F4C5C]"
+            <div>
+              <label className="block text-xs font-bold text-slate-700 mb-1">Descrição / promoção</label>
+              <textarea
+                rows={2}
+                value={descricao}
+                onChange={(e) => setDescricao(e.target.value)}
+                placeholder="Ex: Delivery grátis acima de R$ 30"
+                className="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm outline-none focus:border-[#0F4C5C]"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-bold text-slate-700 mb-1">
+                Comprovante de pagamento (opcional)
+              </label>
+              <label className="flex items-center gap-2 w-full rounded-xl border border-slate-200 px-3 py-2.5 text-xs text-slate-600 cursor-pointer bg-slate-50">
+                <FileCheck2 className="w-4 h-4 text-[#0F4C5C] shrink-0" />
+                <span className="truncate">
+                  {comprovante ? comprovante.name : "Anexar comprovante (imagem/PDF)"}
+                </span>
+                <input
+                  type="file"
+                  accept="image/*,application/pdf"
+                  className="hidden"
+                  onChange={(e) => setComprovante(e.target.files?.[0] || null)}
                 />
-              </div>
+              </label>
+            </div>
 
-              {erro && (
-                <p className="text-xs text-red-600 bg-red-50 rounded-xl p-2.5">{erro}</p>
-              )}
+            {erro && (
+              <p className="text-xs text-red-600 bg-red-50 rounded-xl p-2.5">{erro}</p>
+            )}
 
-              <button
-                type="submit"
-                disabled={enviando}
-                className="w-full bg-[#0F4C5C] hover:bg-[#0b3945] disabled:opacity-60 text-white font-bold py-3 rounded-xl text-sm transition"
-              >
-                {enviando
-                  ? "Salvando..."
-                  : modo === "anunciar"
-                  ? "Cadastrar e pagar R$ 49,90"
-                  : "Enviar para o suporte"}
-              </button>
-            </form>
-          )}
-        </section>
+            <button
+              type="submit"
+              disabled={enviando}
+              className="w-full bg-[#0F4C5C] hover:bg-[#0b3945] disabled:opacity-60 text-white font-bold py-3 rounded-xl text-sm transition"
+            >
+              {enviando ? "Enviando banner..." : "Salvar anúncio e pagar R$ 49,90"}
+            </button>
+          </form>
+        )}
       </div>
     </main>
   );
