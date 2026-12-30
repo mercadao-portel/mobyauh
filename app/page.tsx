@@ -166,6 +166,7 @@ export default function HomePage() {
           .select("role")
           .eq("id", user.id)
           .maybeSingle();
+        if (ativo && perfilRole?.role) setRoleUsuario(perfilRole.role);
 
         
         
@@ -284,7 +285,6 @@ export default function HomePage() {
           "id, tipo_veiculo, embarque, destino, embarque_lat, embarque_lng, motorista_lat, motorista_lng, status, codigo_inicio, preco_acordado"
         )
         .single();
-        if (ativo && perfilRole?.role) setRoleUsuario(perfilRole.role);
 
       if (error) {
         setErro(error.message);
