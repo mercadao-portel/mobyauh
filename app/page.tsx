@@ -152,14 +152,8 @@ export default function HomePage() {
           .eq("id", user.id)
           .maybeSingle();
 
-        if (perfilRole?.role === "motorista") {
-          router.replace("/corridas");
-          return;
-        }
-        if (perfilRole?.role === "admin") {
-          router.replace("/painel");
-          return;
-        }
+        
+        
 
         const { data: profile } = await supabase
           .from("profiles")
@@ -760,7 +754,7 @@ export default function HomePage() {
             <span>Corrida</span>
           </Link>
           <Link
-            href="/corridas"
+            href="/corridas?modo=entrega"
             className="flex items-center gap-1.5 text-gray-600 hover:text-[#0F4C5C] font-semibold text-xs px-4 py-2.5 rounded-full transition"
           >
             <Package className="w-4 h-4" />
