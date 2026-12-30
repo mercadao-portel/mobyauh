@@ -12,7 +12,7 @@ import {
   Pencil,
   X,
   ImagePlus,
-} from "lucide-react";
+, Trash2 } from "lucide-react";
 import { createClient } from "@supabase/supabase-js";
 
 type Parceiro = {
@@ -142,6 +142,18 @@ export default function PainelParceirosPage() {
     carregar();
   }, []);
 
+  async function excluirParceiro(p: { id: string; negocio: string }) {
+    const ok = window.confirm(`Deseja realmente excluir o anúncio "${p.negocio}"? Essa ação não pode ser desfeita.`);
+    if (!ok) return;
+    const supabase = createClient();
+    const { error } = await supabase.from("parceiros").delete().eq("id", p.id);
+    if (error) {
+      alert("Erro ao excluir anúncio: " + error.message);
+      return;
+    }
+    setParceiros((prev) => prev.filter((item) => item.id !== p.id));
+  }
+
   return (
     <main className="min-h-screen bg-[#F3F7F7] pb-16">
       <header className="bg-[#0F4C5C] text-white px-4 py-4 flex items-center justify-between shadow-sm">
@@ -228,6 +240,15 @@ export default function PainelParceirosPage() {
                   >
                     <Power className="w-3.5 h-3.5" />
                     {p.ativo ? "Pausar" : "Ativar"}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => excluirParceiro(p)}
+                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-red-50 text-red-600 hover:bg-red-100 text-xs font-bold border border-red-200 transition"
+                    title="Excluir anúncio"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                    Excluir
                   </button>
                   <button
                     type="button"
