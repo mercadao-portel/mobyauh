@@ -74,6 +74,7 @@ export default function HomePage() {
   const [destino, setDestino] = useState("");
   const [tipoVeiculo, setTipoVeiculo] = useState<"MOTO" | "CARRO">("MOTO");
   const [nomeUsuario, setNomeUsuario] = useState<string | null>(null);
+  const [roleUsuario, setRoleUsuario] = useState<string | null>(null);
   const [enviando, setEnviando] = useState(false);
   const [cancelando, setCancelando] = useState(false);
   const [erro, setErro] = useState("");
@@ -283,6 +284,7 @@ export default function HomePage() {
           "id, tipo_veiculo, embarque, destino, embarque_lat, embarque_lng, motorista_lat, motorista_lng, status, codigo_inicio, preco_acordado"
         )
         .single();
+        if (ativo && perfilRole?.role) setRoleUsuario(perfilRole.role);
 
       if (error) {
         setErro(error.message);
@@ -428,6 +430,28 @@ export default function HomePage() {
                 <User className="w-5 h-5" />
               </Link>
             </div>
+          </div>
+          <div className="mt-4 flex items-center gap-2 overflow-x-auto pb-1">
+            {(roleUsuario === "motorista" || roleUsuario === "admin") && (
+              <Link
+                href="/corridas"
+                className="inline-flex items-center gap-1.5 rounded-full bg-[#F97316] px-3.5 py-1.5 text-xs font-extrabold text-white shadow-sm hover:bg-[#EA580C] transition shrink-0"
+              >
+                Fila
+              </Link>
+            )}
+            <Link
+              href="/painel"
+              className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3.5 py-1.5 text-xs font-bold text-white hover:bg-white/25 transition shrink-0"
+            >
+              Histórico
+            </Link>
+            <Link
+              href="/chat"
+              className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3.5 py-1.5 text-xs font-bold text-white hover:bg-white/25 transition shrink-0"
+            >
+              Chat
+            </Link>
           </div>
         </header>
 
