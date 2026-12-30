@@ -443,6 +443,7 @@ export default function PainelPage() {
                   <MapPin className="w-3.5 h-3.5" />
                   Cidades ({municipiosAtivos.length})
                 </button>
+                <a href="/painel/parceiros" className="inline-flex items-center justify-center rounded-xl bg-[#10B981] px-3 py-2 text-xs font-extrabold text-white shadow-sm hover:bg-[#059669] transition">Parceiros</a>
               </div>
 
               {abaAdmin !== "municipios" && (

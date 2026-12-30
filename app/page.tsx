@@ -597,9 +597,9 @@ export default function HomePage() {
                 <ShieldCheck className="w-5 h-5" />
               </div>
               <div>
-                <p className="text-xs font-extrabold text-[#111827]">Fila de Corridas</p>
+                <p className="text-xs font-extrabold text-[#111827]">Suporte</p>
                 <p className="text-[11px] text-gray-500 mt-0.5">
-                  Ver corridas abertas e enviar propostas.
+                  Dúvidas ou cadastro? Fale com nossa equipe.
                 </p>
               </div>
             </Link>
@@ -619,14 +619,14 @@ export default function HomePage() {
             className="flex items-center gap-1.5 text-gray-600 hover:text-[#0F4C5C] font-semibold text-xs px-4 py-2.5 rounded-full transition"
           >
             <Package className="w-4 h-4" />
-            <span>Fila</span>
+            <span>Entregador</span>
           </Link>
           <Link
             href="/painel"
             className="flex items-center gap-1.5 text-gray-600 hover:text-[#0F4C5C] font-semibold text-xs px-4 py-2.5 rounded-full transition"
           >
             <DollarSign className="w-4 h-4" />
-            <span>Pay</span>
+            <span>Parceiros</span>
           </Link>
         </nav>
       </main>
