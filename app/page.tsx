@@ -12,11 +12,12 @@ import {
   Search,
   Sparkles,
   Store,
-  ShieldCheck,
   User,
   CheckCircle2,
   AlertCircle,
   XCircle,
+  MessageCircle,
+  Headset,
 } from "lucide-react";
 import { createClient } from "@/lib/supabase";
 
@@ -40,6 +41,17 @@ interface PropostaRow {
   driver_id: string;
   valor: number;
   status: string;
+}
+
+interface ParceiroHome {
+  id: string;
+  negocio: string;
+  municipio: string;
+  categoria: string | null;
+  endereco: string | null;
+  telefone: string;
+  descricao: string | null;
+  midia_url: string | null;
 }
 
 export default function HomePage() {
@@ -68,6 +80,7 @@ export default function HomePage() {
   const [rideCriada, setRideCriada] = useState<RideCriada | null>(null);
   const [propostas, setPropostas] = useState<PropostaRow[]>([]);
   const [aceitandoId, setAceitandoId] = useState<string | null>(null);
+  const [parceirosAtivos, setParceirosAtivos] = useState<ParceiroHome[]>([]);
 
   const carregarPropostas = useCallback(async (rideId: string) => {
     const supabase = createClient();
@@ -107,6 +120,22 @@ export default function HomePage() {
 
   useEffect(() => {
     let ativo = true;
+
+    async function carregarParceiros() {
+      try {
+        const supabase = createClient();
+        const { data } = await supabase
+          .from("parceiros")
+          .select("id, negocio, municipio, categoria, endereco, telefone, descricao, midia_url")
+          .eq("ativo", true)
+          .order("created_at", { ascending: false })
+          .limit(3);
+
+        if (ativo && data) setParceirosAtivos(data as ParceiroHome[]);
+      } catch {
+        // Silencioso se a tabela ainda estiver vazia
+      }
+    }
 
     async function carregarUsuario() {
       try {
@@ -152,6 +181,7 @@ export default function HomePage() {
       }
     }
 
+    carregarParceiros();
     carregarUsuario();
     return () => {
       ativo = false;
@@ -345,6 +375,10 @@ export default function HomePage() {
     }
   }
 
+  const destaque = parceirosAtivos[0] || null;
+  const secundario1 = parceirosAtivos[1] || null;
+  const secundario2 = parceirosAtivos[2] || null;
+
   return (
     <div className="min-h-screen bg-[#F3F6F8] pb-28 flex justify-center">
       <main className="w-full max-w-md bg-[#F3F6F8] min-h-screen shadow-sm relative">
@@ -361,14 +395,25 @@ export default function HomePage() {
                 </h1>
               </div>
             </div>
-            <Link
-              href="/painel"
-              className="w-10 h-10 rounded-full bg-white/15 flex items-center justify-center text-white hover:bg-white/25 transition"
-              aria-label="Abrir painel"
-              title="Abrir painel"
-            >
-              <User className="w-5 h-5" />
-            </Link>
+            <div className="flex items-center gap-2">
+              <Link
+                href="/chat"
+                className="inline-flex items-center gap-1.5 h-10 px-3 rounded-full bg-white/15 text-white text-xs font-bold hover:bg-white/25 transition"
+                aria-label="Abrir suporte"
+                title="Suporte"
+              >
+                <Headset className="w-4 h-4" />
+                <span>Suporte</span>
+              </Link>
+              <Link
+                href="/painel"
+                className="w-10 h-10 rounded-full bg-white/15 flex items-center justify-center text-white hover:bg-white/25 transition"
+                aria-label="Abrir painel"
+                title="Abrir painel"
+              >
+                <User className="w-5 h-5" />
+              </Link>
+            </div>
           </div>
         </header>
 
@@ -567,68 +612,142 @@ export default function HomePage() {
           </div>
         </section>
 
+        {/* CARD DE ANÚNCIO 1 (EM CIMA — onde você circulou em vermelho) */}
         <section className="px-4 mt-5">
-          <div className="bg-gradient-to-r from-[#0F4C5C] to-[#10B981] rounded-2xl p-4 shadow-md flex items-center justify-between gap-3 text-white">
-            <div className="space-y-1.5">
-              <span className="inline-flex items-center gap-1 bg-[#F97316] text-white text-[10px] font-bold px-2 py-0.5 rounded-full">
-                <Sparkles className="w-3 h-3" /> DESTAQUE LOCAL
-              </span>
-              <h2 className="text-lg font-extrabold leading-tight">
-                Você negocia o preço da sua corrida!
-              </h2>
-              <p className="text-xs text-white/90">
-                Sem tarifa surpresa. Escolha a melhor proposta.
-              </p>
-              <Link
-                href="/cadastro"
-                className="inline-block mt-1 bg-white text-[#0F4C5C] font-bold text-xs px-4 py-1.5 rounded-full shadow-sm hover:bg-gray-50 transition"
-              >
-                Criar conta
-              </Link>
-            </div>
-            <div className="w-20 h-20 rounded-2xl bg-white/15 text-white flex flex-col items-center justify-center shrink-0 backdrop-blur-sm">
-              <Car className="w-9 h-9" />
-              <span className="text-[10px] font-bold mt-0.5">MOB&apos;YAUH</span>
-            </div>
-          </div>
-        </section>
-
-        <section className="px-4 mt-5">
-          <h3 className="text-sm font-bold text-[#0F4C5C] mb-3">
-            Anúncios e parceiros na sua cidade
-          </h3>
-          <div className="grid grid-cols-2 gap-3">
+          {destaque ? (
+            <a
+              href={`https://wa.me/55${destaque.telefone.replace(/\D/g, "")}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="block bg-white rounded-2xl overflow-hidden shadow-md border border-gray-100 hover:border-[#10B981] transition"
+            >
+              <div className="h-36 w-full bg-[#0F4C5C]/10 relative">
+                {destaque.midia_url ? (
+                  <img
+                    src={destaque.midia_url}
+                    alt={destaque.negocio}
+                    className="h-full w-full object-cover"
+                  />
+                ) : (
+                  <div className="h-full w-full flex items-center justify-center text-[#0F4C5C]/40">
+                    <Store className="w-10 h-10" />
+                  </div>
+                )}
+                <span className="absolute top-3 left-3 bg-[#F97316] text-white text-[10px] font-bold px-2.5 py-0.5 rounded-full">
+                  DESTAQUE • {destaque.categoria || "Parceiro"}
+                </span>
+              </div>
+              <div className="p-3.5 flex items-center justify-between gap-2">
+                <div className="min-w-0">
+                  <p className="text-sm font-extrabold text-[#0F4C5C] truncate">
+                    {destaque.negocio}
+                  </p>
+                  <p className="text-[11px] text-gray-500 truncate">
+                    {destaque.endereco
+                      ? `${destaque.endereco} • ${destaque.municipio}`
+                      : destaque.municipio}
+                  </p>
+                </div>
+                <span className="shrink-0 inline-flex items-center gap-1 bg-[#10B981] text-white font-bold text-[11px] px-3 py-1.5 rounded-full">
+                  <MessageCircle className="w-3.5 h-3.5" /> WhatsApp
+                </span>
+              </div>
+            </a>
+          ) : (
             <Link
               href="/parceiros"
-              className="bg-white rounded-2xl p-3.5 shadow-sm border border-gray-100 flex flex-col justify-between min-h-[125px] hover:border-[#F97316] transition"
+              className="block bg-gradient-to-r from-[#0F4C5C] to-[#10B981] rounded-2xl p-4 shadow-md text-white hover:opacity-95 transition"
             >
-              <div className="w-9 h-9 rounded-xl bg-orange-50 text-[#F97316] flex items-center justify-center mb-2">
-                <Store className="w-5 h-5" />
-              </div>
-              <div>
-                <p className="text-xs font-extrabold text-[#111827]">
-                  Anuncie sua loja
-                </p>
-                <p className="text-[11px] text-gray-500 mt-0.5">
-                  Apareça para todos os usuários do MOB&apos;YAUH.
-                </p>
+              <div className="flex items-center justify-between gap-3">
+                <div className="space-y-1.5">
+                  <span className="inline-flex items-center gap-1 bg-[#F97316] text-white text-[10px] font-bold px-2 py-0.5 rounded-full">
+                    <Sparkles className="w-3 h-3" /> ESPAÇO DE ANÚNCIO
+                  </span>
+                  <h2 className="text-lg font-extrabold leading-tight">
+                    Sua loja em destaque aqui!
+                  </h2>
+                  <p className="text-xs text-white/90">
+                    Coloque seu banner e fale direto no WhatsApp com clientes de
+                    toda a cidade.
+                  </p>
+                  <span className="inline-block mt-1 bg-white text-[#0F4C5C] font-bold text-xs px-4 py-1.5 rounded-full shadow-sm">
+                    Anunciar agora
+                  </span>
+                </div>
+                <div className="w-20 h-20 rounded-2xl bg-white/15 text-white flex flex-col items-center justify-center shrink-0 backdrop-blur-sm">
+                  <Store className="w-9 h-9" />
+                  <span className="text-[10px] font-bold mt-0.5">ANÚNCIO</span>
+                </div>
               </div>
             </Link>
+          )}
+        </section>
 
+        {/* CARDS DE ANÚNCIOS 2 (EM BAIXO — onde você marcou os dois X em vermelho) */}
+        <section className="px-4 mt-5">
+          <div className="flex items-center justify-between mb-3">
+            <h3 className="text-sm font-bold text-[#0F4C5C]">
+              Anúncios e parceiros na sua cidade
+            </h3>
             <Link
-              href="/chat"
-              className="bg-white rounded-2xl p-3.5 shadow-sm border border-gray-100 flex flex-col justify-between min-h-[125px] hover:border-[#10B981] transition"
+              href="/parceiros"
+              className="text-xs font-bold text-[#10B981] hover:underline"
             >
-              <div className="w-9 h-9 rounded-xl bg-emerald-50 text-[#10B981] flex items-center justify-center mb-2">
-                <ShieldCheck className="w-5 h-5" />
-              </div>
-              <div>
-                <p className="text-xs font-extrabold text-[#111827]">Suporte</p>
-                <p className="text-[11px] text-gray-500 mt-0.5">
-                  Dúvidas ou cadastro? Fale com nossa equipe.
-                </p>
-              </div>
+              Ver todos
             </Link>
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            {[secundario1, secundario2].map((p, idx) =>
+              p ? (
+                <a
+                  key={p.id}
+                  href={`https://wa.me/55${p.telefone.replace(/\D/g, "")}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="bg-white rounded-2xl overflow-hidden shadow-sm border border-gray-100 flex flex-col hover:border-[#10B981] transition"
+                >
+                  <div className="h-24 w-full bg-[#0F4C5C]/10 relative">
+                    {p.midia_url ? (
+                      <img
+                        src={p.midia_url}
+                        alt={p.negocio}
+                        className="h-full w-full object-cover"
+                      />
+                    ) : (
+                      <div className="h-full w-full flex items-center justify-center text-[#0F4C5C]/40">
+                        <Store className="w-6 h-6" />
+                      </div>
+                    )}
+                  </div>
+                  <div className="p-2.5 space-y-0.5">
+                    <p className="text-xs font-extrabold text-[#111827] truncate">
+                      {p.negocio}
+                    </p>
+                    <p className="text-[10px] text-gray-500 truncate">
+                      {p.categoria || "Parceiro"} • {p.municipio}
+                    </p>
+                  </div>
+                </a>
+              ) : (
+                <Link
+                  key={`slot-${idx}`}
+                  href="/parceiros"
+                  className="bg-white rounded-2xl p-3.5 shadow-sm border border-dashed border-gray-200 flex flex-col justify-between min-h-[125px] hover:border-[#F97316] transition"
+                >
+                  <div className="w-9 h-9 rounded-xl bg-orange-50 text-[#F97316] flex items-center justify-center mb-2">
+                    <Store className="w-5 h-5" />
+                  </div>
+                  <div>
+                    <p className="text-xs font-extrabold text-[#111827]">
+                      Anuncie sua loja
+                    </p>
+                    <p className="text-[11px] text-gray-500 mt-0.5">
+                      Espaço disponível para o seu banner.
+                    </p>
+                  </div>
+                </Link>
+              )
+            )}
           </div>
         </section>
 
