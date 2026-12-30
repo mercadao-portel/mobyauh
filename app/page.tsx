@@ -81,6 +81,20 @@ export default function HomePage() {
   const [propostas, setPropostas] = useState<PropostaRow[]>([]);
   const [aceitandoId, setAceitandoId] = useState<string | null>(null);
   const [parceirosAtivos, setParceirosAtivos] = useState<ParceiroHome[]>([]);
+  const [carrosselIdx, setCarrosselIdx] = useState(0);
+  const [pausarCarrossel, setPausarCarrossel] = useState(false);
+
+  useEffect(() => {
+    setCarrosselIdx(0);
+  }, [parceirosAtivos.length]);
+
+  useEffect(() => {
+    if (parceirosAtivos.length <= 1 || pausarCarrossel) return;
+    const timer = setInterval(() => {
+      setCarrosselIdx((prev) => (prev + 1) % parceirosAtivos.length);
+    }, 5000);
+    return () => clearInterval(timer);
+  }, [parceirosAtivos.length, pausarCarrossel]);
 
   const carregarPropostas = useCallback(async (rideId: string) => {
     const supabase = createClient();
@@ -369,9 +383,15 @@ export default function HomePage() {
     }
   }
 
-  const destaque = parceirosAtivos[0] || null;
-  const secundario1 = parceirosAtivos[1] || null;
-  const secundario2 = parceirosAtivos[2] || null;
+    const totalAtivos = parceirosAtivos.length;
+  const ordenados =
+    totalAtivos > 0
+      ? Array.from({ length: totalAtivos }, (_, i) => parceirosAtivos[(carrosselIdx + i) % totalAtivos])
+      : [];
+
+  const destaque = ordenados[0] || null;
+  const secundario1 = totalAtivos >= 2 ? ordenados[1] : null;
+  const secundario2 = totalAtivos >= 3 ? ordenados[2] : null;
 
   return (
     <div className="min-h-screen bg-[#F3F6F8] pb-28 flex justify-center">
