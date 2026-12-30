@@ -3,8 +3,16 @@
 import { useState } from "react";
 import Link from "next/link";
 import { ArrowLeft, Store, MessageCircle, ExternalLink, CheckCircle2 } from "lucide-react";
+import { createClient } from "@supabase/supabase-js";
 
 const PAGBANK_ANUNCIO_URL = "https://pag.ae/82uAbUxEu";
+
+function getSupabase() {
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  if (!url || !key) return null;
+  return createClient(url, key);
+}
 
 export default function ParceirosPage() {
   const [modo, setModo] = useState<"anunciar" | "suporte">("anunciar");
@@ -13,12 +21,41 @@ export default function ParceirosPage() {
   const [nome, setNome] = useState("");
   const [telefone, setTelefone] = useState("");
   const [descricao, setDescricao] = useState("");
+  const [enviando, setEnviando] = useState(false);
+  const [erro, setErro] = useState<string | null>(null);
   const [enviado, setEnviado] = useState(false);
 
-  function enviar(e: React.FormEvent) {
+  async function enviar(e: React.FormEvent) {
     e.preventDefault();
+    setErro(null);
     if (!nome.trim() || !telefone.trim()) return;
     if (modo === "anunciar" && !negocio.trim()) return;
+
+    if (modo === "anunciar") {
+      setEnviando(true);
+      try {
+        const supabase = getSupabase();
+        if (supabase) {
+          const { error } = await supabase.from("parceiros").insert({
+            negocio: negocio.trim(),
+            municipio,
+            nome_responsavel: nome.trim(),
+            telefone: telefone.trim(),
+            descricao: descricao.trim() || null,
+            valor_mensal: 49.9,
+            status_assinatura: "pausada",
+            ativo: false,
+          });
+          if (error) throw error;
+        }
+      } catch (err) {
+        setErro(err instanceof Error ? err.message : "Erro ao salvar cadastro.");
+        setEnviando(false);
+        return;
+      }
+      setEnviando(false);
+    }
+
     setEnviado(true);
   }
 
@@ -30,7 +67,7 @@ export default function ParceirosPage() {
         </Link>
         <div>
           <h1 className="text-lg font-extrabold leading-tight">Parceiros &amp; Suporte</h1>
-          <p className="text-xs text-white/80">Cadastro de lojas (ativação no painel) e atendimento</p>
+          <p className="text-xs text-white/80">Divulgue sua loja por R$ 49,90/mês</p>
         </div>
       </header>
 
@@ -39,7 +76,7 @@ export default function ParceirosPage() {
           <div className="flex gap-2 mb-4">
             <button
               type="button"
-              onClick={() => { setModo("anunciar"); setEnviado(false); }}
+              onClick={() => { setModo("anunciar"); setEnviado(false); setErro(null); }}
               className={`flex-1 py-2.5 px-3 rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5 ${
                 modo === "anunciar" ? "bg-[#0F4C5C] text-white" : "bg-slate-100 text-slate-600"
               }`}
@@ -48,7 +85,7 @@ export default function ParceirosPage() {
             </button>
             <button
               type="button"
-              onClick={() => { setModo("suporte"); setEnviado(false); }}
+              onClick={() => { setModo("suporte"); setEnviado(false); setErro(null); }}
               className={`flex-1 py-2.5 px-3 rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5 ${
                 modo === "suporte" ? "bg-[#10B981] text-white" : "bg-slate-100 text-slate-600"
               }`}
@@ -62,11 +99,11 @@ export default function ParceirosPage() {
               <div className="text-center space-y-1">
                 <CheckCircle2 className="w-10 h-10 text-[#10B981] mx-auto" />
                 <p className="font-extrabold text-[#0F4C5C]">
-                  {modo === "anunciar" ? "Cadastro enviado (status: pausada)" : "Mensagem registrada"}
+                  {modo === "anunciar" ? "Cadastro enviado (pausado)" : "Mensagem registrada"}
                 </p>
                 <p className="text-xs text-slate-600">
                   {modo === "anunciar"
-                    ? `Conclua o pagamento no PagBank para o admin ativar ${negocio} em ${municipio}.`
+                    ? `Conclua o pagamento de R$ 49,90/mês no PagBank para o admin ativar ${negocio} em ${municipio}.`
                     : "Nossa equipe recebeu seu contato e retornará em breve."}
                 </p>
               </div>
@@ -78,7 +115,7 @@ export default function ParceirosPage() {
                   rel="noopener noreferrer"
                   className="w-full bg-[#10B981] hover:bg-[#059669] text-white font-bold py-3 rounded-xl text-sm flex items-center justify-center gap-2 transition"
                 >
-                  Pagar anúncio no PagBank <ExternalLink className="w-4 h-4" />
+                  Pagar R$ 49,90 no PagBank <ExternalLink className="w-4 h-4" />
                 </a>
               )}
 
@@ -98,6 +135,10 @@ export default function ParceirosPage() {
             <form onSubmit={enviar} className="space-y-3">
               {modo === "anunciar" && (
                 <>
+                  <div className="rounded-xl bg-[#0F4C5C]/5 border border-[#0F4C5C]/15 p-3 text-xs text-[#0F4C5C]">
+                    <span className="font-extrabold">Plano Parceiro Local:</span>{" "}
+                    <strong>R$ 49,90/mês</strong> — sua loja aparece na vitrine após confirmação no painel.
+                  </div>
                   <div>
                     <label className="block text-xs font-bold text-slate-700 mb-1">Nome do negócio / loja</label>
                     <input
@@ -159,17 +200,20 @@ export default function ParceirosPage() {
                 />
               </div>
 
-              {modo === "anunciar" && (
-                <p className="text-[11px] text-slate-500 bg-slate-50 rounded-xl p-2.5">
-                  Após enviar, você será direcionado ao PagBank (<strong>{PAGBANK_ANUNCIO_URL}</strong>). O anúncio entra como <strong>pausado</strong> até sua ativação no <strong>/painel</strong>.
-                </p>
+              {erro && (
+                <p className="text-xs text-red-600 bg-red-50 rounded-xl p-2.5">{erro}</p>
               )}
 
               <button
                 type="submit"
-                className="w-full bg-[#0F4C5C] hover:bg-[#0b3945] text-white font-bold py-3 rounded-xl text-sm transition"
+                disabled={enviando}
+                className="w-full bg-[#0F4C5C] hover:bg-[#0b3945] disabled:opacity-60 text-white font-bold py-3 rounded-xl text-sm transition"
               >
-                {modo === "anunciar" ? "Cadastrar e ir para pagamento" : "Enviar para o suporte"}
+                {enviando
+                  ? "Salvando..."
+                  : modo === "anunciar"
+                  ? "Cadastrar e pagar R$ 49,90"
+                  : "Enviar para o suporte"}
               </button>
             </form>
           )}
