@@ -68,6 +68,14 @@ function isVideoUrl(url: string | null | undefined): boolean {
   return /\.(mp4|webm|mov|m4v|ogg|ogv)$/.test(limpa) || url.toLowerCase().includes("/video");
 }
 
+function extrairUrlLimpa(valor: unknown): string | null {
+  if (typeof valor !== "string") return null;
+  const v = valor.trim();
+  if (!v || v === "#") return null;
+  if (/^https?:\/\//i.test(v)) return v;
+  if (/^[a-z0-9.-]+\.[a-z]{2,}(\/.*)?$/i.test(v)) return `https://${v}`;
+  return null;
+}
 export default function HomePage() {
   function obterGpsAtual(): Promise<{ lat: number; lng: number } | null> {
     return new Promise((resolve) => {
@@ -726,15 +734,35 @@ export default function HomePage() {
                   <p className="text-sm font-extrabold text-[#0F4C5C] truncate">
                     {destaque.negocio}
                   </p>
-                  <p className="text-[11px] text-gray-500 truncate">
-                    {destaque.endereco
-                      ? `${destaque.endereco} • ${destaque.municipio}`
-                      : destaque.municipio}
-                  </p>
+                                    {(() => {
+                    const rec = destaque as unknown as Record<string, unknown>;
+                    const linkUrl = extrairUrlLimpa(rec.link_url ?? rec.site_url ?? rec.url ?? rec.link ?? destaque.endereco);
+                    if (!linkUrl) return null;
+                    return (
+                      <a
+                        href={linkUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        onClick={(e) => e.stopPropagation()}
+                        className="text-[11px] text-[#0F4C5C] underline hover:opacity-80 truncate block"
+                      >
+                        {linkUrl}
+                      </a>
+                    );
+                  })()}
                 </div>
-                <span className="shrink-0 inline-flex items-center gap-1 bg-[#10B981] text-white font-bold text-[11px] px-3 py-1.5 rounded-full">
-                  <MessageCircle className="w-3.5 h-3.5" /> WhatsApp
-                </span>
+                <div className="flex items-center gap-2 shrink-0" onClick={(e) => e.stopPropagation()}>
+                  {destaque.telefone && (
+                    <a
+                      href={`https://wa.me/55${String(destaque.telefone).replace(/\D/g, "")}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="shrink-0 inline-flex items-center gap-1 bg-[#10B981] text-white font-bold text-[11px] px-3 py-1.5 rounded-full hover:opacity-90"
+                    >
+                      <MessageCircle className="w-3.5 h-3.5" /> WhatsApp
+                    </a>
+                  )}
+                </div>
               </div>
             </div>
           ) : (
