@@ -100,7 +100,7 @@ export default function HomePage() {
   }, [parceirosAtivos.length]);
 
   useEffect(() => {
-    if (parceirosAtivos.length <= 1 || pausarCarrossel) return;
+    if (pausarCarrossel || somAtivoId !== null || videoTravadoId !== null || totalAtivos <= 1) return;
     const timer = setInterval(() => {
       setCarrosselIdx((prev) => (prev + 1) % parceirosAtivos.length);
     }, 5000);
@@ -673,7 +673,7 @@ export default function HomePage() {
                 {destaque.midia_url ? (
                   isVideoUrl(destaque.midia_url) ? (
                     <>
-                      <video
+                      <video preload="metadata"
                         src={destaque.midia_url}
                         autoPlay
                         loop
@@ -782,7 +782,7 @@ export default function HomePage() {
                   <div className="h-24 w-full bg-[#0F4C5C]/10 relative">
                     {p.midia_url ? (
                       isVideoUrl(p.midia_url) ? (
-                        <video
+                        <video preload="metadata"
                           src={p.midia_url}
                           autoPlay
                           loop={videoTravadoId !== p.id}
