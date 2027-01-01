@@ -58,8 +58,8 @@ interface ParceiroHome {
 
 function isVideoUrl(url: string | null): boolean {
   if (!url) return false;
-  const limpa = url.split("?")[0].split("#")[0];
-  return /\.(mp4|webm|mov|m4v|ogg)$/i.test(limpa) || url.includes("video/");
+  const limpa = url.split("?")[0].split("#")[0].toLowerCase();
+  return /\.(mp4|webm|mov|m4v|ogg|ogv)$/.test(limpa) || url.toLowerCase().includes("/video");
 }
 
 export default function HomePage() {
@@ -670,11 +670,36 @@ export default function HomePage() {
             >
               <div className="h-36 w-full bg-[#0F4C5C]/10 relative">
                 {destaque.midia_url ? (
-                  <img
-                    src={destaque.midia_url}
-                    alt={destaque.negocio}
-                    className="h-full w-full object-cover"
-                  />
+                  isVideoUrl(destaque.midia_url) ? (
+                    <>
+                      <video
+                        src={destaque.midia_url}
+                        autoPlay
+                        loop
+                        playsInline
+                        muted={somAtivoId !== destaque.id}
+                        className="h-full w-full object-cover"
+                      />
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.preventDefault();
+                          e.stopPropagation();
+                          setSomAtivoId((prev) => (prev === destaque.id ? null : destaque.id));
+                        }}
+                        aria-label={somAtivoId === destaque.id ? "Desativar som" : "Ativar som"}
+                        className="absolute top-3 right-3 z-10 bg-black/65 hover:bg-black/80 text-white text-[11px] font-bold px-2.5 py-1 rounded-full backdrop-blur-sm"
+                      >
+                        {somAtivoId === destaque.id ? "Som ON" : "Sem som"}
+                      </button>
+                    </>
+                  ) : (
+                    <img
+                      src={destaque.midia_url}
+                      alt={destaque.negocio}
+                      className="h-full w-full object-cover"
+                    />
+                  )
                 ) : (
                   <div className="h-full w-full flex items-center justify-center text-[#0F4C5C]/40">
                     <Store className="w-10 h-10" />
