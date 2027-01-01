@@ -27,6 +27,12 @@ type ParceiroAtivo = {
   midia_url: string | null;
 };
 
+function ehVideoArquivo(urlOrName: string | null | undefined, mime?: string | null): boolean {
+  if (mime && mime.startsWith("video/")) return true;
+  if (!urlOrName) return false;
+  return /\.(mp4|webm|mov|m4v|ogg)(\?|#|$)/i.test(urlOrName);
+}
+
 function getSupabase() {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
@@ -186,7 +192,18 @@ export default function ParceirosPage() {
                   >
                     <div className="h-44 w-full bg-[#0F4C5C]/10 relative">
                       {p.midia_url ? (
-                        <img src={p.midia_url} alt={p.negocio} className="h-full w-full object-cover" />
+                        ehVideoArquivo(p.midia_url) ? (
+                          <video
+                            src={p.midia_url}
+                            autoPlay
+                            loop
+                            muted
+                            playsInline
+                            className="h-full w-full object-cover"
+                          />
+                        ) : (
+                          <img src={p.midia_url} alt={p.negocio} className="h-full w-full object-cover" />
+                        )
                       ) : (
                         <div className="h-full w-full flex items-center justify-center text-[#0F4C5C]/40">
                           <Store className="w-10 h-10" />
@@ -254,7 +271,17 @@ export default function ParceirosPage() {
                 <p className="text-[10px] font-bold uppercase tracking-wide bg-slate-50 px-3 py-1.5 text-slate-500">
                   Pré-visualização do banner no app
                 </p>
-                <img src={bannerPreview} alt="Prévia do banner" className="h-40 w-full object-cover" />
+                {ehVideoArquivo(banner?.name || bannerPreview, banner?.type) ? (
+                  <video
+                    src={bannerPreview}
+                    controls
+                    playsInline
+                    muted
+                    className="h-40 w-full object-cover bg-black"
+                  />
+                ) : (
+                  <img src={bannerPreview} alt="Prévia do banner" className="h-40 w-full object-cover" />
+                )}
               </div>
             )}
 
