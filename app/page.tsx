@@ -41,6 +41,8 @@ interface PropostaRow {
   driver_id: string;
   valor: number;
   status: string;
+  driver_nome?: string | null;
+  driver_avatar?: string | null;
 }
 
 interface ParceiroHome {

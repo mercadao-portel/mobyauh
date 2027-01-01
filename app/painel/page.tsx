@@ -50,6 +50,9 @@ const LINK_PAGAMENTO_CARRO = "https://pag.ae/82useRihM";
 export default function PainelPage() {
   const router = useRouter();
   const [role, setRole] = useState<string | null>(null);
+  const [userId, setUserId] = useState<string | null>(null);
+  const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
+  const [enviandoAvatar, setEnviandoAvatar] = useState(false);
   const [statusAssinatura, setStatusAssinatura] = useState<string | null>(null);
   const [rides, setRides] = useState<RideItem[]>([]);
   const [motoristas, setMotoristas] = useState<MotoristaItem[]>([]);
@@ -81,7 +84,7 @@ export default function PainelPage() {
 
       const { data: profile } = await supabase
         .from("profiles")
-        .select("role, status_assinatura")
+        .select("role, status_assinatura, avatar_url")
         .eq("id", user.id)
         .maybeSingle();
 
@@ -299,8 +302,73 @@ export default function PainelPage() {
   const ehAdmin = role === "admin";
   const ehMotorista = role === "motorista";
 
+  async function handleUploadAvatar(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (!file || !userId) return;
+    setEnviandoAvatar(true);
+    try {
+      const supabase = createClient();
+      const ext = (file.name.split(".").pop() || "jpg").toLowerCase();
+      const path = `${userId}/avatar-${Date.now()}.${ext}`;
+      const { error: upErr } = await supabase.storage
+        .from("avatares")
+        .upload(path, file, { upsert: true });
+      if (upErr) throw upErr;
+
+      const { data: pub } = supabase.storage.from("avatares").getPublicUrl(path);
+      const urlPublica = pub.publicUrl;
+
+      const { error: dbErr } = await supabase
+        .from("profiles")
+        .update({ avatar_url: urlPublica })
+        .eq("id", userId);
+      if (dbErr) throw dbErr;
+
+      setAvatarUrl(urlPublica);
+    } catch (err: unknown) {
+      alert(err instanceof Error ? err.message : "Erro ao enviar foto de perfil.");
+    } finally {
+      setEnviandoAvatar(false);
+    }
+  }
+
   return (
     <main className="min-h-screen bg-[#F1F5F9] pb-10">
+        {userId && (
+          <section className="bg-white rounded-2xl border border-slate-200 p-4 flex items-center justify-between gap-4 shadow-sm">
+            <div className="flex items-center gap-3 min-w-0">
+              {avatarUrl ? (
+                <img
+                  src={avatarUrl}
+                  alt="Foto de perfil"
+                  className="w-14 h-14 rounded-full object-cover border-2 border-[#0F4C5C] shrink-0"
+                />
+              ) : (
+                <div className="w-14 h-14 rounded-full bg-[#0F4C5C] text-white font-extrabold text-lg flex items-center justify-center shrink-0">
+                  {(role || "U").charAt(0).toUpperCase()}
+                </div>
+              )}
+              <div className="min-w-0">
+                <p className="text-sm font-extrabold text-slate-900">Foto de perfil</p>
+                <p className="text-xs text-slate-500">
+                  {role === "motorista"
+                    ? "Exibida para o passageiro nas propostas e corridas."
+                    : "Identifica sua conta no MOB'YAUH."}
+                </p>
+              </div>
+            </div>
+            <label className="cursor-pointer bg-[#0F4C5C] hover:bg-[#0B3A46] text-white text-xs font-bold px-3.5 py-2 rounded-xl shrink-0">
+              {enviandoAvatar ? "Enviando..." : "Trocar foto"}
+              <input
+                type="file"
+                accept="image/*"
+                onChange={handleUploadAvatar}
+                disabled={enviandoAvatar}
+                className="hidden"
+              />
+            </label>
+          </section>
+        )}
       <div className="max-w-xl mx-auto">
         <header className="bg-gradient-to-br from-[#0F4C5C] to-[#16697A] px-5 pt-6 pb-8 rounded-b-3xl text-white shadow-md">
           <div className="flex items-center justify-between mb-4">

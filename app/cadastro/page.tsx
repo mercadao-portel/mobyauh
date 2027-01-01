@@ -38,6 +38,7 @@ export default function CadastroPage() {
   });
 
   const [loading, setLoading] = useState(false);
+  const [fotoPerfil, setFotoPerfil] = useState<File | null>(null);
   const [erro, setErro] = useState("");
   const [sucesso, setSucesso] = useState("");
 
@@ -127,9 +128,23 @@ export default function CadastroPage() {
       }
 
       if (authData.user && authData.session) {
+let avatarUrl: string | null = null;
+        if (fotoPerfil) {
+          const ext = (fotoPerfil.name.split(".").pop() || "jpg").toLowerCase();
+          const path = `${authData.user.id}/avatar-${Date.now()}.${ext}`;
+          const { error: upErr } = await supabase.storage
+            .from("avatares")
+            .upload(path, fotoPerfil, { upsert: true });
+          if (!upErr) {
+            const { data: pub } = supabase.storage.from("avatares").getPublicUrl(path);
+            avatarUrl = pub.publicUrl;
+          }
+        }
+
         const { error: profileError } = await supabase.from("profiles").insert({
           id: authData.user.id,
           role,
+          avatar_url: avatarUrl,
           cidade,
           status_assinatura: role === "motorista" ? "pausada" : null,
           veiculo_marca: role === "motorista" ? veiculoMarca.trim() : null,
@@ -498,6 +513,17 @@ export default function CadastroPage() {
                 </div>
               </div>
             )}
+          </div>
+          <div className="space-y-1">
+            <label className="block text-xs font-bold text-slate-700">
+              Foto de perfil {role === "motorista" ? "(obrigatória para aparecer ao passageiro)" : "(opcional)"}
+            </label>
+            <input
+              type="file"
+              accept="image/*"
+              onChange={(e) => setFotoPerfil(e.target.files?.[0] ?? null)}
+              className="w-full text-xs text-slate-600 file:mr-3 file:py-2 file:px-3 file:rounded-lg file:border-0 file:font-bold file:bg-[#0F4C5C] file:text-white hover:file:bg-[#0B3A46]"
+            />
           </div>
 
           <button
