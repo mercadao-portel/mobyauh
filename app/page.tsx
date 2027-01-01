@@ -56,6 +56,12 @@ interface ParceiroHome {
   midia_url: string | null;
 }
 
+function normalizarLinkExterno(valor: unknown): string | null {
+  if (typeof valor !== "string") return null;
+  const limpo = valor.trim();
+  if (!limpo || limpo === "#") return null;
+  return /^https?:\/\//i.test(limpo) ? limpo : `https://${limpo}`;
+}
 function isVideoUrl(url: string | null | undefined): boolean {
   if (!url) return false;
   const limpa = url.split("?")[0].split("#")[0].toLowerCase();
@@ -664,12 +670,7 @@ export default function HomePage() {
         {/* CARD DE ANÚNCIO 1 (EM CIMA — onde você circulou em vermelho) */}
         <section className="px-4 mt-5">
           {destaque ? (
-            <a
-              href={`https://wa.me/55${destaque.telefone.replace(/\D/g, "")}`}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="block bg-white rounded-2xl overflow-hidden shadow-md border border-gray-100 hover:border-[#10B981] transition"
-            >
+            <div className="block bg-white rounded-2xl overflow-hidden shadow-md border border-gray-100 hover:border-[#10B981] transition">
               <div className="h-36 w-full bg-[#0F4C5C]/10 relative">
                 {destaque.midia_url ? (
                   isVideoUrl(destaque.midia_url) ? (
@@ -735,7 +736,7 @@ export default function HomePage() {
                   <MessageCircle className="w-3.5 h-3.5" /> WhatsApp
                 </span>
               </div>
-            </a>
+            </div>
           ) : (
             <Link
               href="/parceiros"
@@ -782,13 +783,7 @@ export default function HomePage() {
           <div className="grid grid-cols-2 gap-3">
             {[secundario1, secundario2].map((p, idx) =>
               p ? (
-                <a
-                  key={p.id}
-                  href={`https://wa.me/55${p.telefone.replace(/\D/g, "")}`}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="bg-white rounded-2xl overflow-hidden shadow-sm border border-gray-100 flex flex-col hover:border-[#10B981] transition"
-                >
+                <div className="bg-white rounded-2xl overflow-hidden shadow-sm border border-gray-100 flex flex-col hover:border-[#10B981] transition">
                   <div className="h-24 w-full bg-[#0F4C5C]/10 relative">
                     {p.midia_url ? (
                       isVideoUrl(p.midia_url) ? (
@@ -842,7 +837,7 @@ export default function HomePage() {
                       <MessageCircle className="w-3 h-3" /> WhatsApp
                     </span>
                   </div>
-                </a>
+                </div>
               ) : (
                 <Link
                   key={`slot-${idx}`}
