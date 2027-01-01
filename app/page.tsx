@@ -56,6 +56,11 @@ interface ParceiroHome {
   midia_url: string | null;
 }
 
+function isVideoUrl(url: string | null): boolean {
+  if (!url) return false;
+  return /\.(mp4|webm|mov|m4v)(\?|#|$)/i.test(url);
+}
+
 export default function HomePage() {
   function obterGpsAtual(): Promise<{ lat: number; lng: number } | null> {
     return new Promise((resolve) => {
@@ -85,6 +90,7 @@ export default function HomePage() {
   const [aceitandoId, setAceitandoId] = useState<string | null>(null);
   const [parceirosAtivos, setParceirosAtivos] = useState<ParceiroHome[]>([]);
   const [carrosselIdx, setCarrosselIdx] = useState(0);
+  const [somAtivoId, setSomAtivoId] = useState<string | null>(null);
   const [pausarCarrossel, setPausarCarrossel] = useState(false);
 
   useEffect(() => {

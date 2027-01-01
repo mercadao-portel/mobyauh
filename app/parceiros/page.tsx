@@ -267,7 +267,7 @@ export default function ParceirosPage() {
                 </span>
                 <input
                   type="file"
-                  accept="image/*"
+                  accept="image/*,video/mp4,video/webm,video/quicktime"
                   className="hidden"
                   onChange={(e) => selecionarBanner(e.target.files?.[0] || null)}
                 />

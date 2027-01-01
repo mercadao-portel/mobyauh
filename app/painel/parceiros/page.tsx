@@ -313,7 +313,7 @@ export default function PainelParceirosPage() {
                 </span>
                 <input
                   type="file"
-                  accept="image/*"
+                  accept="image/*,video/mp4,video/webm,video/quicktime"
                   className="hidden"
                   onChange={(e) => setNovoBanner(e.target.files?.[0] || null)}
                 />
