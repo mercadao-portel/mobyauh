@@ -106,7 +106,7 @@ export default function HomePage() {
     setCarrosselIdx((prev) => (prev + 1) % Math.max(totalAtivos, 1));
   }, 7000);
     return () => clearInterval(timer);
-  }, [parceirosAtivos.length, pausarCarrossel, somAtivoId, videoTravadoId, totalAtivos]);
+  }, [parceirosAtivos.length, pausarCarrossel, somAtivoId, videoTravadoId]);
 
   const carregarPropostas = useCallback(async (rideId: string) => {
     const supabase = createClient();
