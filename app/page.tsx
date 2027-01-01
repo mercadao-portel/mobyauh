@@ -56,7 +56,7 @@ interface ParceiroHome {
   midia_url: string | null;
 }
 
-function isVideoUrl(url: string | null): boolean {
+function isVideoUrl(url: string | null | undefined): boolean {
   if (!url) return false;
   const limpa = url.split("?")[0].split("#")[0].toLowerCase();
   return /\.(mp4|webm|mov|m4v|ogg|ogv)$/.test(limpa) || url.toLowerCase().includes("/video");
@@ -92,6 +92,7 @@ export default function HomePage() {
   const [parceirosAtivos, setParceirosAtivos] = useState<ParceiroHome[]>([]);
   const [carrosselIdx, setCarrosselIdx] = useState(0);
   const [somAtivoId, setSomAtivoId] = useState<string | null>(null);
+  const [videoTravadoId, setVideoTravadoId] = useState<string | null>(null);
   const [pausarCarrossel, setPausarCarrossel] = useState(false);
 
   useEffect(() => {
@@ -780,11 +781,32 @@ export default function HomePage() {
                 >
                   <div className="h-24 w-full bg-[#0F4C5C]/10 relative">
                     {p.midia_url ? (
-                      <img
-                        src={p.midia_url}
-                        alt={p.negocio}
-                        className="h-full w-full object-cover"
-                      />
+                      isVideoUrl(p.midia_url) ? (
+                        <video
+                          src={p.midia_url}
+                          autoPlay
+                          loop={videoTravadoId !== p.id}
+                          playsInline
+                          muted={somAtivoId !== p.id}
+                          onClick={(e) => {
+                            e.preventDefault();
+                            e.stopPropagation();
+                            setVideoTravadoId(p.id);
+                            setSomAtivoId((prev) => (prev === p.id ? null : p.id));
+                          }}
+                          onEnded={() => {
+                            setVideoTravadoId((prev) => (prev === p.id ? null : prev));
+                            setSomAtivoId((prev) => (prev === p.id ? null : prev));
+                          }}
+                          className="h-full w-full object-cover cursor-pointer"
+                        />
+                      ) : (
+                        <img
+                          src={p.midia_url}
+                          alt={p.negocio}
+                          className="h-full w-full object-cover"
+                        />
+                      )
                     ) : (
                       <div className="h-full w-full flex items-center justify-center text-[#0F4C5C]/40">
                         <Store className="w-6 h-6" />
