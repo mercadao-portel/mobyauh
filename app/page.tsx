@@ -102,8 +102,9 @@ export default function HomePage() {
   useEffect(() => {
     if (pausarCarrossel || somAtivoId !== null || videoTravadoId !== null || totalAtivos <= 1) return;
     const timer = setInterval(() => {
-      setCarrosselIdx((prev) => (prev + 1) % parceirosAtivos.length);
-    }, 5000);
+    if (pausarCarrossel || somAtivoId !== null || videoTravadoId !== null) return;
+    setIndiceCarrossel((prev) => (prev + 1) % Math.max(totalAtivos, 1));
+  }, 7000);
     return () => clearInterval(timer);
   }, [parceirosAtivos.length, pausarCarrossel]);
 
@@ -686,7 +687,16 @@ export default function HomePage() {
                         onClick={(e) => {
                           e.preventDefault();
                           e.stopPropagation();
-                          setSomAtivoId((prev) => (prev === destaque.id ? null : destaque.id));
+                          setSomAtivoId((prev) => {
+    const next = prev === destaque.id ? null : destaque.id;
+    setVideoTravadoId(next);
+    document.querySelectorAll("video").forEach((el) => {
+      if (el.getAttribute("src") !== destaque.midia_url) {
+        el.muted = true;
+      }
+    });
+    return next;
+  });
                         }}
                         aria-label={somAtivoId === destaque.id ? "Desativar som" : "Ativar som"}
                         className="absolute top-3 right-3 z-10 bg-black/65 hover:bg-black/80 text-white text-[11px] font-bold px-2.5 py-1 rounded-full backdrop-blur-sm"
@@ -789,11 +799,19 @@ export default function HomePage() {
                           playsInline
                           muted={somAtivoId !== p.id}
                           onClick={(e) => {
-                            e.preventDefault();
-                            e.stopPropagation();
-                            setVideoTravadoId(p.id);
-                            setSomAtivoId((prev) => (prev === p.id ? null : p.id));
-                          }}
+    e.preventDefault();
+    e.stopPropagation();
+    setSomAtivoId((prev) => {
+      const next = prev === p.id ? null : p.id;
+      setVideoTravadoId(next);
+      document.querySelectorAll("video").forEach((el) => {
+        if (el.getAttribute("src") !== p.midia_url) {
+          el.muted = true;
+        }
+      });
+      return next;
+    });
+  }}
                           onEnded={() => {
                             setVideoTravadoId((prev) => (prev === p.id ? null : prev));
                             setSomAtivoId((prev) => (prev === p.id ? null : prev));
