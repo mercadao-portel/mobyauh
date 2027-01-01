@@ -103,7 +103,7 @@ export default function HomePage() {
     if (pausarCarrossel || somAtivoId !== null || videoTravadoId !== null || totalAtivos <= 1) return;
     const timer = setInterval(() => {
     if (pausarCarrossel || somAtivoId !== null || videoTravadoId !== null) return;
-    setIndiceCarrossel((prev) => (prev + 1) % Math.max(totalAtivos, 1));
+    setCarrosselIdx((prev) => (prev + 1) % Math.max(totalAtivos, 1));
   }, 7000);
     return () => clearInterval(timer);
   }, [parceirosAtivos.length, pausarCarrossel]);
