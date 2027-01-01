@@ -58,7 +58,8 @@ interface ParceiroHome {
 
 function isVideoUrl(url: string | null): boolean {
   if (!url) return false;
-  return /\.(mp4|webm|mov|m4v)(\?|#|$)/i.test(url);
+  const limpa = url.split("?")[0].split("#")[0];
+  return /\.(mp4|webm|mov|m4v|ogg)$/i.test(limpa) || url.includes("video/");
 }
 
 export default function HomePage() {
