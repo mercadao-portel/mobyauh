@@ -106,7 +106,7 @@ export default function HomePage() {
     setCarrosselIdx((prev) => (prev + 1) % Math.max(totalAtivos, 1));
   }, 7000);
     return () => clearInterval(timer);
-  }, [parceirosAtivos.length, pausarCarrossel]);
+  }, [parceirosAtivos.length, pausarCarrossel, somAtivoId, videoTravadoId, totalAtivos]);
 
   const carregarPropostas = useCallback(async (rideId: string) => {
     const supabase = createClient();
@@ -691,10 +691,10 @@ export default function HomePage() {
     const next = prev === destaque.id ? null : destaque.id;
     setVideoTravadoId(next);
     document.querySelectorAll("video").forEach((el) => {
-      if (el.getAttribute("src") !== destaque.midia_url) {
-        el.muted = true;
-      }
-    });
+    const isCurrent = el.getAttribute("src") === destaque.midia_url;
+    el.muted = !isCurrent || next === null;
+    if (!isCurrent && next !== null) el.pause();
+  });
     return next;
   });
                         }}
@@ -805,10 +805,10 @@ export default function HomePage() {
       const next = prev === p.id ? null : p.id;
       setVideoTravadoId(next);
       document.querySelectorAll("video").forEach((el) => {
-        if (el.getAttribute("src") !== p.midia_url) {
-          el.muted = true;
-        }
-      });
+    const isCurrent = el.getAttribute("src") === p.midia_url;
+    el.muted = !isCurrent || next === null;
+    if (!isCurrent && next !== null) el.pause();
+  });
       return next;
     });
   }}
