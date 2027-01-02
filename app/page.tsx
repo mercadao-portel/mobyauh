@@ -18,6 +18,7 @@ import {
   XCircle,
   MessageCircle,
   Headset,
+  Ship,
 } from "lucide-react";
 import { createClient } from "@/lib/supabase";
 
@@ -1056,6 +1057,13 @@ export default function HomePage() {
           >
             <Store className="w-4 h-4" />
             <span>Parceiros</span>
+          </Link>
+          <Link
+            href="/barcos"
+            className="flex items-center gap-1.5 rounded-full px-3.5 py-2 text-xs font-bold text-slate-600 hover:bg-slate-100 transition shrink-0 whitespace-nowrap"
+          >
+            <Ship className="h-4 w-4 text-[#0F4C5C]" />
+            <span>Barcos</span>
           </Link>
         </nav>
       </main>
