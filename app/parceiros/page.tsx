@@ -44,6 +44,23 @@ function getSupabase() {
   return createClient(url, key);
 }
 
+function estaAbertoAgora(abertura?: string | null, fechamento?: string | null): boolean | null {
+  if (!abertura || !fechamento) return null;
+  const a = abertura.trim();
+  const f = fechamento.trim();
+  if (!/^\d{2}:\d{2}$/.test(a) || !/^\d{2}:\d{2}$/.test(f)) return null;
+  const toMin = (h: string) => {
+    const [hh, mm] = h.split(":").map(Number);
+    return hh * 60 + mm;
+  };
+  const now = new Date();
+  const agora = now.getHours() * 60 + now.getMinutes();
+  const minA = toMin(a);
+  const minF = toMin(f);
+  if (minA === minF) return true;
+  if (minA < minF) return agora >= minA && agora <= minF;
+  return agora >= minA || agora <= minF;
+}
 export default function ParceirosPage() {
   const [aba, setAba] = useState<"vitrine" | "cadastrar">("vitrine");
   const [ativos, setAtivos] = useState<ParceiroAtivo[]>([]);
@@ -234,6 +251,41 @@ export default function ParceirosPage() {
                         {p.endereco ? `${p.endereco} • ${p.municipio}` : p.municipio}
                       </p>
                       {p.descricao && <p className="text-xs text-slate-600">{p.descricao}</p>}
+                      {(() => {
+                        const aberto = estaAbertoAgora(p.horario_abertura, p.horario_fechamento);
+                        const temHorario = Boolean(p.horario_abertura && p.horario_fechamento);
+                        if (!temHorario && !p.atende_madrugada && !p.faz_delivery) return null;
+                        return (
+                          <div className="flex flex-wrap gap-1.5 pt-1">
+                            {aberto !== null && (
+                              <span
+                                className={`inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                                  aberto
+                                    ? "bg-emerald-100 text-emerald-800"
+                                    : "bg-slate-200 text-slate-600"
+                                }`}
+                              >
+                                {aberto ? "Aberto agora" : "Fechado"}
+                              </span>
+                            )}
+                            {temHorario && (
+                              <span className="inline-flex items-center rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-700">
+                                {p.horario_abertura} às {p.horario_fechamento}
+                              </span>
+                            )}
+                            {p.atende_madrugada && (
+                              <span className="inline-flex items-center rounded-full bg-indigo-100 px-2 py-0.5 text-[10px] font-bold text-indigo-800">
+                                Madrugada
+                              </span>
+                            )}
+                            {p.faz_delivery && (
+                              <span className="inline-flex items-center rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-800">
+                                Delivery
+                              </span>
+                            )}
+                          </div>
+                        );
+                      })()}
                       <a
                         href={`https://wa.me/55${zap}`}
                         target="_blank"
