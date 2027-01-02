@@ -784,6 +784,46 @@ export default function HomePage() {
                       </a>
                     );
                   })()}
+                  {(() => {
+                    const rec = destaque as unknown as Record<string, unknown>;
+                    const abertura = rec.horario_abertura as string | null | undefined;
+                    const fechamento = rec.horario_fechamento as string | null | undefined;
+                    const madrugada = rec.atende_madrugada === true;
+                    const delivery = rec.faz_delivery === true;
+                    const aberto = estaAbertoAgora(abertura, fechamento);
+                    const temHorario = Boolean(abertura && fechamento);
+                    if (!temHorario && !madrugada && !delivery) return null;
+                    return (
+                      <div className="mt-1.5 flex flex-wrap gap-1">
+                        {aberto !== null && (
+                          <span
+                            className={`inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                              aberto
+                                ? "bg-emerald-100 text-emerald-800"
+                                : "bg-slate-200 text-slate-600"
+                            }`}
+                          >
+                            {aberto ? "Aberto agora" : "Fechado"}
+                          </span>
+                        )}
+                        {temHorario && (
+                          <span className="inline-flex items-center rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-700">
+                            {abertura} às {fechamento}
+                          </span>
+                        )}
+                        {madrugada && (
+                          <span className="inline-flex items-center rounded-full bg-indigo-100 px-2 py-0.5 text-[10px] font-bold text-indigo-800">
+                            Madrugada
+                          </span>
+                        )}
+                        {delivery && (
+                          <span className="inline-flex items-center rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-800">
+                            Delivery
+                          </span>
+                        )}
+                      </div>
+                    );
+                  })()}
                 </div>
                 <div className="flex items-center gap-2 shrink-0" onClick={(e) => e.stopPropagation()}>
                   {destaque.telefone && (
