@@ -141,8 +141,8 @@ export default function BarcosPage() {
   return (
     <div className="min-h-screen bg-slate-50 pb-20">
       <header className="sticky top-0 z-20 bg-[#0F4C5C] text-white shadow-sm">
-        <div className="mx-auto flex max-w-2xl items-center justify-between gap-3 px-4 py-3.5">
-          <div className="flex items-center gap-3">
+        <div className="mx-auto flex max-w-2xl flex-wrap items-center justify-between gap-2 px-4 py-3">
+          <div className="flex min-w-0 flex-1 items-center gap-2.5">
             <Link
               href="/"
               className="flex h-9 w-9 items-center justify-center rounded-full bg-white/10 hover:bg-white/20 transition"
@@ -151,7 +151,7 @@ export default function BarcosPage() {
               <ArrowLeft className="h-5 w-5" />
             </Link>
             <div>
-              <h1 className="text-base font-extrabold leading-tight">Barcos e Navios</h1>
+              <h1 className="truncate text-sm sm:text-base font-extrabold leading-tight">Barcos e Navios</h1>
               <p className="text-[11px] text-white/80">
                 Saídas e horários fluviais a partir de Portel
               </p>
@@ -165,7 +165,7 @@ export default function BarcosPage() {
               setSucessoForm(false);
               setErroForm(null);
             }}
-            className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-[#10B981] px-3 py-1.5 text-xs font-bold text-white shadow-sm hover:bg-emerald-600 transition"
+            className="inline-flex shrink-0 whitespace-nowrap items-center gap-1.5 rounded-full bg-[#10B981] px-3 py-1.5 text-[11px] sm:text-xs font-bold text-white shadow-sm hover:bg-emerald-600 transition"
           >
             {mostrarForm ? <X className="h-4 w-4" /> : <Plus className="h-4 w-4" />}
             {mostrarForm ? "Fechar" : "Cadastrar saída"}
