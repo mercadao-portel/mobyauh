@@ -16,6 +16,7 @@ import {
   Wallet,
 } from "lucide-react";
 import { createClient } from "@/lib/supabase";
+import CallCenterTab from "./CallCenterTab";
 
 type RideItem = {
   id: string;
@@ -63,7 +64,7 @@ export default function PainelPage() {
 
   const [mostrarHistorico, setMostrarHistorico] = useState(false);
 
-  const [abaAdmin, setAbaAdmin] = useState<"corridas" | "motoristas" | "municipios">("corridas");
+  const [abaAdmin, setAbaAdmin] = useState<"corridas" | "motoristas" | "municipios" | "callcenter">("corridas");
   const [cidadeFiltro, setCidadeFiltro] = useState<string>("Todas");
   const [statusFiltro, setStatusFiltro] = useState<string>("Todas");
   const [novoMunicipio, setNovoMunicipio] = useState<string>("");
@@ -522,9 +523,20 @@ export default function PainelPage() {
                 >
                   Parceiros
                 </Link>
+                <button
+                  type="button"
+                  onClick={() => setAbaAdmin("callcenter")}
+                  className={`inline-flex items-center justify-center gap-1 py-2.5 rounded-xl text-xs font-extrabold transition ${
+                    abaAdmin === "callcenter"
+                      ? "bg-[#0F4C5C] text-white shadow-sm"
+                      : "bg-white text-slate-700 border border-slate-200"
+                  }`}
+                >
+                  Call Center
+                </button>
               </div>
 
-              {abaAdmin !== "municipios" && (
+              {abaAdmin !== "municipios" && abaAdmin !== "callcenter" && (
                 <div className="bg-white border border-slate-200 rounded-2xl p-3 shadow-sm space-y-2.5">
                   <div>
                     <p className="text-[10px] font-bold uppercase text-slate-500 mb-1.5 inline-flex items-center gap-1">
@@ -625,6 +637,8 @@ export default function PainelPage() {
                 </div>
               ))}
             </>
+          ) : ehAdmin && abaAdmin === "callcenter" ? (
+            <CallCenterTab />
           ) : ehAdmin && abaAdmin === "motoristas" ? (
             motoristasPorCidade.length === 0 ? (
               <div className="bg-white rounded-2xl p-6 text-center text-xs text-slate-500 shadow-sm">
