@@ -2,7 +2,17 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { ArrowLeft, Ship, Clock, MapPin, MessageCircle, Search, Calendar } from "lucide-react";
+import {
+  ArrowLeft,
+  Ship,
+  Clock,
+  MapPin,
+  MessageCircle,
+  Search,
+  Calendar,
+  Plus,
+  X,
+} from "lucide-react";
 import { createClient } from "@supabase/supabase-js";
 
 const supabase = createClient(
@@ -32,24 +42,89 @@ export default function BarcosPage() {
   const [busca, setBusca] = useState("");
   const [tipoFiltro, setTipoFiltro] = useState("Todos");
 
-  useEffect(() => {
-    async function carregar() {
-      setCarregando(true);
-      const { data, error } = await supabase
-        .from("saidas_barcos")
-        .select(
-          "id, embarcacao, tipo, origem, destino, dias_semana, horario_saida, porto_embarque, preco, telefone_whatsapp, observacoes"
-        )
-        .eq("ativo", true)
-        .order("horario_saida", { ascending: true });
+  // Estados do formulário de cadastro rápido
+  const [mostrarForm, setMostrarForm] = useState(false);
+  const [salvando, setSalvando] = useState(false);
+  const [erroForm, setErroForm] = useState<string | null>(null);
+  const [sucessoForm, setSucessoForm] = useState(false);
 
-      if (!error && data) {
-        setSaidas(data as SaidaBarco[]);
-      }
-      setCarregando(false);
+  const [embarcacao, setEmbarcacao] = useState("");
+  const [tipo, setTipo] = useState("Barco");
+  const [origem, setOrigem] = useState("Portel");
+  const [destino, setDestino] = useState("");
+  const [diasSemana, setDiasSemana] = useState("");
+  const [horarioSaida, setHorarioSaida] = useState("");
+  const [portoEmbarque, setPortoEmbarque] = useState("");
+  const [preco, setPreco] = useState("");
+  const [telefoneWhatsapp, setTelefoneWhatsapp] = useState("");
+  const [observacoes, setObservacoes] = useState("");
+
+  async function carregar() {
+    setCarregando(true);
+    const { data, error } = await supabase
+      .from("saidas_barcos")
+      .select(
+        "id, embarcacao, tipo, origem, destino, dias_semana, horario_saida, porto_embarque, preco, telefone_whatsapp, observacoes"
+      )
+      .eq("ativo", true)
+      .order("horario_saida", { ascending: true });
+
+    if (!error && data) {
+      setSaidas(data as SaidaBarco[]);
     }
+    setCarregando(false);
+  }
+
+  useEffect(() => {
     carregar();
   }, []);
+
+  async function handleSalvar(e: React.FormEvent) {
+    e.preventDefault();
+    setErroForm(null);
+    setSucessoForm(false);
+
+    if (!embarcacao.trim() || !destino.trim() || !diasSemana.trim() || !horarioSaida.trim()) {
+      setErroForm("Preencha embarcação, destino, dias da semana e horário de saída.");
+      return;
+    }
+
+    setSalvando(true);
+    const { error } = await supabase.from("saidas_barcos").insert({
+      embarcacao: embarcacao.trim(),
+      tipo,
+      origem: origem.trim() || "Portel",
+      destino: destino.trim(),
+      dias_semana: diasSemana.trim(),
+      horario_saida: horarioSaida.trim(),
+      porto_embarque: portoEmbarque.trim() || null,
+      preco: preco.trim() || null,
+      telefone_whatsapp: telefoneWhatsapp.trim() || null,
+      observacoes: observacoes.trim() || null,
+      ativo: true,
+    });
+
+    setSalvando(false);
+
+    if (error) {
+      setErroForm("Erro ao salvar saída: " + error.message);
+      return;
+    }
+
+    setEmbarcacao("");
+    setTipo("Barco");
+    setOrigem("Portel");
+    setDestino("");
+    setDiasSemana("");
+    setHorarioSaida("");
+    setPortoEmbarque("");
+    setPreco("");
+    setTelefoneWhatsapp("");
+    setObservacoes("");
+    setSucessoForm(true);
+    setMostrarForm(false);
+    await carregar();
+  }
 
   const termo = busca.trim().toLowerCase();
   const filtradas = saidas.filter((s) => {
@@ -66,24 +141,200 @@ export default function BarcosPage() {
   return (
     <div className="min-h-screen bg-slate-50 pb-20">
       <header className="sticky top-0 z-20 bg-[#0F4C5C] text-white shadow-sm">
-        <div className="mx-auto flex max-w-2xl items-center gap-3 px-4 py-3.5">
-          <Link
-            href="/"
-            className="flex h-9 w-9 items-center justify-center rounded-full bg-white/10 hover:bg-white/20 transition"
-            aria-label="Voltar para início"
-          >
-            <ArrowLeft className="h-5 w-5" />
-          </Link>
-          <div>
-            <h1 className="text-base font-extrabold leading-tight">Barcos e Navios</h1>
-            <p className="text-[11px] text-white/80">
-              Saídas e horários fluviais a partir de Portel
-            </p>
+        <div className="mx-auto flex max-w-2xl items-center justify-between gap-3 px-4 py-3.5">
+          <div className="flex items-center gap-3">
+            <Link
+              href="/"
+              className="flex h-9 w-9 items-center justify-center rounded-full bg-white/10 hover:bg-white/20 transition"
+              aria-label="Voltar para início"
+            >
+              <ArrowLeft className="h-5 w-5" />
+            </Link>
+            <div>
+              <h1 className="text-base font-extrabold leading-tight">Barcos e Navios</h1>
+              <p className="text-[11px] text-white/80">
+                Saídas e horários fluviais a partir de Portel
+              </p>
+            </div>
           </div>
+
+          <button
+            type="button"
+            onClick={() => {
+              setMostrarForm((v) => !v);
+              setSucessoForm(false);
+              setErroForm(null);
+            }}
+            className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-[#10B981] px-3 py-1.5 text-xs font-bold text-white shadow-sm hover:bg-emerald-600 transition"
+          >
+            {mostrarForm ? <X className="h-4 w-4" /> : <Plus className="h-4 w-4" />}
+            {mostrarForm ? "Fechar" : "Cadastrar saída"}
+          </button>
         </div>
       </header>
 
       <main className="mx-auto max-w-2xl space-y-4 px-4 py-4">
+        {sucessoForm && (
+          <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-xs font-semibold text-emerald-800">
+            Saída cadastrada com sucesso! Ela já está visível na lista abaixo.
+          </div>
+        )}
+
+        {mostrarForm && (
+          <form
+            onSubmit={handleSalvar}
+            className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm space-y-3"
+          >
+            <h2 className="text-sm font-extrabold text-[#0F4C5C]">Cadastrar nova saída fluvial</h2>
+
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+              <div className="sm:col-span-2">
+                <label className="block text-xs font-bold text-slate-700 mb-1">
+                  Nome da embarcação *
+                </label>
+                <input
+                  required
+                  type="text"
+                  value={embarcacao}
+                  onChange={(e) => setEmbarcacao(e.target.value)}
+                  placeholder="Ex: Navio Comandante Souza"
+                  className="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs outline-none focus:border-[#0F4C5C]"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1">Tipo</label>
+                <select
+                  value={tipo}
+                  onChange={(e) => setTipo(e.target.value)}
+                  className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs outline-none focus:border-[#0F4C5C]"
+                >
+                  <option value="Barco">Barco</option>
+                  <option value="Navio">Navio</option>
+                  <option value="Lancha">Lancha</option>
+                </select>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1">Origem</label>
+                <input
+                  type="text"
+                  value={origem}
+                  onChange={(e) => setOrigem(e.target.value)}
+                  placeholder="Portel"
+                  className="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs outline-none focus:border-[#0F4C5C]"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1">Destino *</label>
+                <input
+                  required
+                  type="text"
+                  value={destino}
+                  onChange={(e) => setDestino(e.target.value)}
+                  placeholder="Ex: Belém, Breves"
+                  className="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs outline-none focus:border-[#0F4C5C]"
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1">
+                  Dias da semana *
+                </label>
+                <input
+                  required
+                  type="text"
+                  value={diasSemana}
+                  onChange={(e) => setDiasSemana(e.target.value)}
+                  placeholder="Ex: Seg, Qua e Sex"
+                  className="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs outline-none focus:border-[#0F4C5C]"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1">
+                  Horário de saída *
+                </label>
+                <input
+                  required
+                  type="time"
+                  value={horarioSaida}
+                  onChange={(e) => setHorarioSaida(e.target.value)}
+                  className="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs outline-none focus:border-[#0F4C5C]"
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+              <div className="sm:col-span-2">
+                <label className="block text-xs font-bold text-slate-700 mb-1">
+                  Porto / Trapiche
+                </label>
+                <input
+                  type="text"
+                  value={portoEmbarque}
+                  onChange={(e) => setPortoEmbarque(e.target.value)}
+                  placeholder="Ex: Trapiche Municipal de Portel"
+                  className="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs outline-none focus:border-[#0F4C5C]"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1">
+                  Preço (opcional)
+                </label>
+                <input
+                  type="text"
+                  value={preco}
+                  onChange={(e) => setPreco(e.target.value)}
+                  placeholder="Ex: R$ 120,00"
+                  className="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs outline-none focus:border-[#0F4C5C]"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label className="block text-xs font-bold text-slate-700 mb-1">
+                WhatsApp para contato (opcional)
+              </label>
+              <input
+                type="text"
+                value={telefoneWhatsapp}
+                onChange={(e) => setTelefoneWhatsapp(e.target.value)}
+                placeholder="(91) 99999-9999"
+                className="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs outline-none focus:border-[#0F4C5C]"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-bold text-slate-700 mb-1">
+                Observações (opcional)
+              </label>
+              <textarea
+                rows={2}
+                value={observacoes}
+                onChange={(e) => setObservacoes(e.target.value)}
+                placeholder="Ex: Saída sujeita à maré, chegar 30 min antes"
+                className="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs outline-none focus:border-[#0F4C5C]"
+              />
+            </div>
+
+            {erroForm && (
+              <p className="rounded-xl bg-red-50 p-2.5 text-xs text-red-600">{erroForm}</p>
+            )}
+
+            <button
+              type="submit"
+              disabled={salvando}
+              className="w-full rounded-xl bg-[#0F4C5C] py-2.5 text-xs font-bold text-white hover:bg-[#0c3d4a] disabled:opacity-60 transition"
+            >
+              {salvando ? "Salvando..." : "Salvar saída"}
+            </button>
+          </form>
+        )}
+
         <div className="space-y-2 rounded-2xl border border-slate-200 bg-white p-3 shadow-sm">
           <div className="relative">
             <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
@@ -123,7 +374,7 @@ export default function BarcosPage() {
             <Ship className="mx-auto h-7 w-7 text-slate-300" />
             <p className="text-sm font-bold text-slate-700">Nenhuma saída encontrada</p>
             <p className="text-xs text-slate-500">
-              Tente outro destino ou limpe os filtros acima.
+              Tente outro destino, limpe os filtros ou clique em &quot;Cadastrar saída&quot;.
             </p>
           </div>
         ) : (
