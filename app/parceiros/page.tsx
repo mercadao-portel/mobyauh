@@ -450,6 +450,47 @@ export default function ParceirosPage() {
                 className="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm outline-none focus:border-[#0F4C5C]"
               />
             </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1">Abre às</label>
+                <input
+                  type="time"
+                  value={horarioAbertura}
+                  onChange={(e) => setHorarioAbertura(e.target.value)}
+                  className="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm outline-none focus:border-[#0F4C5C]"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1">Fecha às</label>
+                <input
+                  type="time"
+                  value={horarioFechamento}
+                  onChange={(e) => setHorarioFechamento(e.target.value)}
+                  className="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm outline-none focus:border-[#0F4C5C]"
+                />
+              </div>
+            </div>
+
+            <div className="flex flex-wrap gap-4 pt-1">
+              <label className="inline-flex items-center gap-2 text-xs font-semibold text-slate-700 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={atendeMadrugada}
+                  onChange={(e) => setAtendeMadrugada(e.target.checked)}
+                  className="h-4 w-4 rounded border-slate-300 text-[#0F4C5C] focus:ring-[#0F4C5C]"
+                />
+                Atende na madrugada (após 1h)
+              </label>
+              <label className="inline-flex items-center gap-2 text-xs font-semibold text-slate-700 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={fazDelivery}
+                  onChange={(e) => setFazDelivery(e.target.checked)}
+                  className="h-4 w-4 rounded border-slate-300 text-[#10B981] focus:ring-[#10B981]"
+                />
+                Faz delivery / entrega
+              </label>
+            </div>
 
             <div>
               <label className="block text-xs font-bold text-slate-700 mb-1">
