@@ -24,6 +24,10 @@ type ParceiroAtivo = {
   endereco: string | null;
   telefone: string;
   descricao: string | null;
+  horario_abertura?: string | null;
+  horario_fechamento?: string | null;
+  atende_madrugada?: boolean | null;
+  faz_delivery?: boolean | null;
   midia_url: string | null;
 };
 
@@ -51,6 +55,10 @@ export default function ParceirosPage() {
   const [nome, setNome] = useState("");
   const [telefone, setTelefone] = useState("");
   const [descricao, setDescricao] = useState("");
+  const [horarioAbertura, setHorarioAbertura] = useState("");
+  const [horarioFechamento, setHorarioFechamento] = useState("");
+  const [atendeMadrugada, setAtendeMadrugada] = useState(false);
+  const [fazDelivery, setFazDelivery] = useState(false);
   const [banner, setBanner] = useState<File | null>(null);
   const [bannerPreview, setBannerPreview] = useState<string | null>(null);
   const [comprovante, setComprovante] = useState<File | null>(null);
@@ -63,7 +71,7 @@ export default function ParceirosPage() {
     if (!supabase) return;
     supabase
       .from("parceiros")
-      .select("id, negocio, municipio, categoria, endereco, telefone, descricao, midia_url")
+      .select("id, negocio, municipio, categoria, endereco, telefone, descricao, midia_url, horario_abertura, horario_fechamento, atende_madrugada, faz_delivery")
       .eq("ativo", true)
       .order("created_at", { ascending: false })
       .then(({ data }) => {
@@ -115,6 +123,10 @@ export default function ParceirosPage() {
         nome_responsavel: nome.trim(),
         telefone: telefone.trim(),
         descricao: descricao.trim() || null,
+        horario_abertura: horarioAbertura || null,
+        horario_fechamento: horarioFechamento || null,
+        atende_madrugada: atendeMadrugada,
+        faz_delivery: fazDelivery,
         midia_url: midiaUrl,
         comprovante_url: comprovanteUrl,
         valor_mensal: 49.9,
