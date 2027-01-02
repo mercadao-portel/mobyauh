@@ -1038,13 +1038,6 @@ export default function HomePage() {
 
         <nav className="fixed bottom-4 left-1/2 -translate-x-1/2 bg-white rounded-full shadow-lg border border-gray-200 px-3 py-2 flex items-center gap-2 z-50">
           <Link
-            href="/"
-            className="flex items-center gap-1.5 bg-[#0F4C5C] text-white font-bold text-xs px-4 py-2.5 rounded-full shadow-sm"
-          >
-            <Car className="w-4 h-4" />
-            <span>Corrida</span>
-          </Link>
-          <Link
             href="/corridas?modo=entrega"
             className="flex items-center gap-1.5 text-gray-600 hover:text-[#0F4C5C] font-semibold text-xs px-4 py-2.5 rounded-full transition"
           >
