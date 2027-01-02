@@ -809,38 +809,38 @@ export default function HomePage() {
 
         {/* CARDS DE ANÚNCIOS 2 (EM BAIXO — onde você marcou os dois X em vermelho) */}
         <section className="px-4 mt-5">
-          <div className="flex items-center justify-between mb-3">
-<div className="mb-3 space-y-2">
-  <input
-    type="text"
-    value={buscaCatalogo}
-    onChange={(e) => setBuscaCatalogo(e.target.value)}
-    placeholder="Buscar lanchonete, açaí, mercado, navio..."
-    className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs text-slate-800 placeholder:text-slate-400 focus:border-[#0F4C5C] focus:outline-none"
-  />
-  <div className="flex gap-1.5 overflow-x-auto pb-1">
-    {["Todos", "Lanchonete", "Açaí", "Mercado", "Delivery", "Barco"].map((cat) => (
-      <button
-        key={cat}
-        type="button"
-        onClick={() => setCategoriaFiltro(cat)}
-        className={`shrink-0 rounded-full px-3 py-1 text-[11px] font-semibold transition ${
-          categoriaFiltro === cat
-            ? "bg-[#0F4C5C] text-white"
-            : "border border-slate-300 bg-white text-slate-700 hover:bg-slate-50"
-        }`}
-      >
-        {cat}
-      </button>
-    ))}
-  </div>
-</div>
-            <h3 className="text-sm font-bold text-[#0F4C5C]">
+          <div className="mb-3 space-y-2">
+            <input
+              type="text"
+              value={buscaCatalogo}
+              onChange={(e) => setBuscaCatalogo(e.target.value)}
+              placeholder="Buscar lanchonete, açaí, mercado, navio..."
+              className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs text-slate-800 placeholder:text-slate-400 focus:border-[#0F4C5C] focus:outline-none"
+            />
+            <div className="flex gap-1.5 overflow-x-auto pb-1">
+              {["Todos", "Lanchonete", "Açaí", "Mercado", "Delivery", "Barco"].map((cat) => (
+                <button
+                  key={cat}
+                  type="button"
+                  onClick={() => setCategoriaFiltro(cat)}
+                  className={`shrink-0 whitespace-nowrap rounded-full px-3 py-1 text-[11px] font-semibold transition ${
+                    categoriaFiltro === cat
+                      ? "bg-[#0F4C5C] text-white"
+                      : "border border-slate-300 bg-white text-slate-700 hover:bg-slate-50"
+                  }`}
+                >
+                  {cat}
+                </button>
+              ))}
+            </div>
+          </div>
+          <div className="flex items-center justify-between gap-2 mb-3">
+            <h3 className="text-sm font-bold text-[#0F4C5C] whitespace-nowrap">
               Anúncios e parceiros na sua cidade
             </h3>
             <Link
               href="/parceiros"
-              className="text-xs font-bold text-[#10B981] hover:underline"
+              className="text-xs font-bold text-[#10B981] shrink-0 whitespace-nowrap hover:underline"
             >
               Ver todos
             </Link>
