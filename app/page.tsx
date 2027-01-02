@@ -76,6 +76,23 @@ function extrairUrlLimpa(valor: unknown): string | null {
   if (/^[a-z0-9.-]+\.[a-z]{2,}(\/.*)?$/i.test(v)) return `https://${v}`;
   return null;
 }
+function estaAbertoAgora(abertura?: unknown, fechamento?: unknown): boolean | null {
+  if (typeof abertura !== "string" || typeof fechamento !== "string") return null;
+  const a = abertura.trim();
+  const f = fechamento.trim();
+  if (!/^\d{2}:\d{2}$/.test(a) || !/^\d{2}:\d{2}$/.test(f)) return null;
+  const toMin = (h: string) => {
+    const [hh, mm] = h.split(":").map(Number);
+    return hh * 60 + mm;
+  };
+  const now = new Date();
+  const agora = now.getHours() * 60 + now.getMinutes();
+  const minA = toMin(a);
+  const minF = toMin(f);
+  if (minA === minF) return true; // 24h
+  if (minA < minF) return agora >= minA && agora <= minF;
+  return agora >= minA || agora <= minF; // vira a madrugada
+}
 export default function HomePage() {
   function obterGpsAtual(): Promise<{ lat: number; lng: number } | null> {
     return new Promise((resolve) => {
@@ -110,10 +127,12 @@ export default function HomePage() {
   const [pausarCarrossel, setPausarCarrossel] = useState(false);
   const [buscaCatalogo, setBuscaCatalogo] = useState("");
   const [categoriaFiltro, setCategoriaFiltro] = useState("Todos");
+  const [soAbertos, setSoAbertos] = useState(false);
+  const [soDelivery, setSoDelivery] = useState(false);
 
   useEffect(() => {
     setCarrosselIdx(0);
-  }, [parceirosAtivos.length, buscaCatalogo, categoriaFiltro]);
+  }, [parceirosAtivos.length, buscaCatalogo, categoriaFiltro, soAbertos, soDelivery]);
 
   useEffect(() => {
     if (pausarCarrossel || somAtivoId !== null || videoTravadoId !== null || totalAtivos <= 1) return;
@@ -168,7 +187,7 @@ export default function HomePage() {
         const supabase = createClient();
         const { data } = await supabase
           .from("parceiros")
-          .select("id, negocio, municipio, categoria, endereco, telefone, descricao, midia_url")
+          .select("id, negocio, municipio, categoria, endereco, telefone, descricao, midia_url, horario_abertura, horario_fechamento, atende_madrugada, faz_delivery")
           .eq("ativo", true)
           .order("created_at", { ascending: false })
           .limit(3);
@@ -420,7 +439,10 @@ export default function HomePage() {
       .join(" ");
     const bateBusca = !termosBusca || texto.includes(termosBusca);
     const bateCategoria = categoriaFiltro === "Todos" || texto.includes(categoriaFiltro.toLowerCase());
-    return bateBusca && bateCategoria;
+    const aberto = estaAbertoAgora(rec.horario_abertura, rec.horario_fechamento);
+    const bateAberto = !soAbertos || aberto === true;
+    const bateDelivery = !soDelivery || rec.faz_delivery === true;
+    return bateBusca && bateCategoria && bateAberto && bateDelivery;
   });
   const totalAtivos = parceirosFiltrados.length;
   const ordenados =
@@ -818,6 +840,28 @@ export default function HomePage() {
               className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs text-slate-800 placeholder:text-slate-400 focus:border-[#0F4C5C] focus:outline-none"
             />
             <div className="flex gap-1.5 overflow-x-auto pb-1">
+              <button
+                type="button"
+                onClick={() => setSoAbertos((v) => !v)}
+                className={`shrink-0 whitespace-nowrap rounded-full px-3 py-1 text-[11px] font-semibold transition ${
+                  soAbertos
+                    ? "bg-emerald-600 text-white"
+                    : "border border-emerald-300 bg-emerald-50 text-emerald-800 hover:bg-emerald-100"
+                }`}
+              >
+                Aberto agora
+              </button>
+              <button
+                type="button"
+                onClick={() => setSoDelivery((v) => !v)}
+                className={`shrink-0 whitespace-nowrap rounded-full px-3 py-1 text-[11px] font-semibold transition ${
+                  soDelivery
+                    ? "bg-amber-500 text-white"
+                    : "border border-amber-300 bg-amber-50 text-amber-800 hover:bg-amber-100"
+                }`}
+              >
+                Faz delivery
+              </button>
               {["Todos", "Lanchonete", "Açaí", "Mercado", "Delivery", "Barco"].map((cat) => (
                 <button
                   key={cat}
