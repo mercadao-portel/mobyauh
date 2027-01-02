@@ -859,11 +859,36 @@ export default function HomePage() {
                       {p.negocio}
                     </p>
                     <p className="text-[10px] text-gray-500 truncate">
-                      {p.categoria || "Parceiro"} • {p.municipio}
+                      {p.categoria || "Parceiro"}
                     </p>
-                    <span className="mt-2 inline-flex w-full items-center justify-center gap-1 rounded-lg bg-[#10B981] px-2 py-1.5 text-[10px] font-extrabold text-white shadow-sm">
-                      <MessageCircle className="w-3 h-3" /> WhatsApp
-                    </span>
+                      {(() => {
+                        const rec = p as unknown as Record<string, unknown>;
+                        const linkUrl = extrairUrlLimpa(rec.link_url ?? rec.site_url ?? rec.url ?? rec.link ?? p.endereco);
+                        if (!linkUrl) return null;
+                        return (
+                          <a
+                            href={linkUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            onClick={(e) => e.stopPropagation()}
+                            className="mt-1 block truncate text-[10px] font-medium text-[#0F4C5C] underline hover:opacity-80"
+                          >
+                            {linkUrl}
+                          </a>
+                        );
+                      })()}
+                      <div className="mt-2 flex flex-col gap-1.5" onClick={(e) => e.stopPropagation()}>
+                        {p.telefone && (
+                          <a
+                            href={`https://wa.me/55${String(p.telefone).replace(/\D/g, "")}`}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex w-full items-center justify-center gap-1 rounded-lg bg-[#10B981] px-2 py-1.5 text-[10px] font-extrabold text-white shadow-sm hover:opacity-90"
+                          >
+                            <MessageCircle className="w-3 h-3" /> WhatsApp
+                          </a>
+                        )}
+                      </div>
                   </div>
                 </div>
               ) : (
