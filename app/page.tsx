@@ -108,10 +108,12 @@ export default function HomePage() {
   const [somAtivoId, setSomAtivoId] = useState<string | null>(null);
   const [videoTravadoId, setVideoTravadoId] = useState<string | null>(null);
   const [pausarCarrossel, setPausarCarrossel] = useState(false);
+  const [buscaCatalogo, setBuscaCatalogo] = useState("");
+  const [categoriaFiltro, setCategoriaFiltro] = useState("Todos");
 
   useEffect(() => {
     setCarrosselIdx(0);
-  }, [parceirosAtivos.length]);
+  }, [parceirosAtivos.length, buscaCatalogo, categoriaFiltro]);
 
   useEffect(() => {
     if (pausarCarrossel || somAtivoId !== null || videoTravadoId !== null || totalAtivos <= 1) return;
@@ -410,10 +412,20 @@ export default function HomePage() {
     }
   }
 
-    const totalAtivos = parceirosAtivos.length;
+    const termosBusca = buscaCatalogo.trim().toLowerCase();
+  const parceirosFiltrados = parceirosAtivos.filter((p) => {
+    const rec = p as unknown as Record<string, unknown>;
+    const texto = [p.negocio, p.categoria, p.endereco, p.municipio, rec.descricao]
+      .map((v) => (typeof v === "string" ? v.toLowerCase() : ""))
+      .join(" ");
+    const bateBusca = !termosBusca || texto.includes(termosBusca);
+    const bateCategoria = categoriaFiltro === "Todos" || texto.includes(categoriaFiltro.toLowerCase());
+    return bateBusca && bateCategoria;
+  });
+  const totalAtivos = parceirosFiltrados.length;
   const ordenados =
     totalAtivos > 0
-      ? Array.from({ length: totalAtivos }, (_, i) => parceirosAtivos[(carrosselIdx + i) % totalAtivos])
+      ? Array.from({ length: totalAtivos }, (_, i) => parceirosFiltrados[(carrosselIdx + i) % totalAtivos])
       : [];
 
   const destaque = ordenados[0] || null;
@@ -798,6 +810,31 @@ export default function HomePage() {
         {/* CARDS DE ANÚNCIOS 2 (EM BAIXO — onde você marcou os dois X em vermelho) */}
         <section className="px-4 mt-5">
           <div className="flex items-center justify-between mb-3">
+<div className="mb-3 space-y-2">
+  <input
+    type="text"
+    value={buscaCatalogo}
+    onChange={(e) => setBuscaCatalogo(e.target.value)}
+    placeholder="Buscar lanchonete, açaí, mercado, navio..."
+    className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs text-slate-800 placeholder:text-slate-400 focus:border-[#0F4C5C] focus:outline-none"
+  />
+  <div className="flex gap-1.5 overflow-x-auto pb-1">
+    {["Todos", "Lanchonete", "Açaí", "Mercado", "Delivery", "Barco"].map((cat) => (
+      <button
+        key={cat}
+        type="button"
+        onClick={() => setCategoriaFiltro(cat)}
+        className={`shrink-0 rounded-full px-3 py-1 text-[11px] font-semibold transition ${
+          categoriaFiltro === cat
+            ? "bg-[#0F4C5C] text-white"
+            : "border border-slate-300 bg-white text-slate-700 hover:bg-slate-50"
+        }`}
+      >
+        {cat}
+      </button>
+    ))}
+  </div>
+</div>
             <h3 className="text-sm font-bold text-[#0F4C5C]">
               Anúncios e parceiros na sua cidade
             </h3>
